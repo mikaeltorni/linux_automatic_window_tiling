@@ -1,5 +1,7 @@
 # Linux Automatic Window Tiling for GNOME Shell
 
+This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), a collection of independent Linux setup projects.
+
 [![Last commit](https://img.shields.io/github/last-commit/mikaeltorni/linux_automatic_window_tiling)](https://github.com/mikaeltorni/linux_automatic_window_tiling/commits/master)
 [![Commit activity](https://img.shields.io/github/commit-activity/m/mikaeltorni/linux_automatic_window_tiling)](https://github.com/mikaeltorni/linux_automatic_window_tiling/graphs/commit-activity)
 [![Issues](https://img.shields.io/github/issues/mikaeltorni/linux_automatic_window_tiling)](https://github.com/mikaeltorni/linux_automatic_window_tiling/issues)
