@@ -271,6 +271,32 @@ have mocked regression coverage. Other GNOME versions and Wayland have not
 received the same live VM verification. Application minimum sizes can make a
 uniform grid impossible; such requests restore the previous layout.
 
+### Isolated GNOME X11 tests
+
+Use `tests/run_isolated_gnome.sh COMMAND [ARGUMENT ...]` when a check starts
+its own GNOME Shell. The command runs from the caller's working directory
+with a private Xvfb display, D-Bus session, home and settings. The transient
+systemd user unit cleans up every process in the test cgroup, including
+IBus, after the workload exits. It limits the test to three minutes and
+2 GiB of RAM with no swap.
+
+The launcher requires a running systemd user manager with cgroup v2 memory
+control, plus `dbus-run-session`, `xvfb-run`, `Xvfb` and `xauth`. The
+workload starts GNOME Shell and checks the extension as needed.
+
+```bash
+./tests/run_isolated_gnome.sh bash path/to/gnome-x11-probe.sh >nested-gnome.log 2>&1
+python3 tests/check_isolated_gnome_cleanup.py
+```
+
+The optional cleanup regression also requires `xdpyinfo`. It checks that a
+detached child exits after successful and failed workloads, and that systemd
+reports a failure and kills a child that ignores SIGTERM. Pass `--runner PATH`
+to check a different launcher with the same command interface. The launcher
+prints the transient unit name and its `journalctl --user -u` command.
+Workload output and systemd's final status and peak memory are captured by the
+redirection above.
+
 ### Live X11 window-tiling verification
 
 `tests/check_vm_tiling.py` checks actual GTK window frames after pressing a
