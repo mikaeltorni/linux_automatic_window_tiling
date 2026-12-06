@@ -49,13 +49,13 @@ function isApplicationWidthValid(value) {
  * Returns: accepted width matchers and the configured portrait wrapping height.
  */
 export function readTilingPreferences(settings) {
-  console.log('readTilingPreferences parameters', { settings });
+  print(`readTilingPreferences parameters settings=${settings}`);
   const entries = settings ? settings.get_strv(APP_WIDTHS_KEY) : DEFAULT_APPLICATION_PREFERRED_WIDTHS;
   const widthMatchers = parseApplicationPreferredWidths(entries)
     .filter(entry => isApplicationWidthValid(entry.preferredWidth));
   const portraitMinimumTileHeight = settings ? settings.get_int(PORTRAIT_MIN_HEIGHT_KEY) : 1080;
   const result = { widthMatchers, portraitMinimumTileHeight };
-  console.log(result);
+  print(result);
   return result;
 }
 

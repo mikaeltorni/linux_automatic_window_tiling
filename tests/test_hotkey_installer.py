@@ -84,7 +84,7 @@ isc_capture_hotkey() {
 }
 source "$ROOT/lib/tiling_setup.sh"
 installer_log() { :; }
-awt_set_strv() { printf '%s=%s\n' "$1" "$2"; }
+awt_set_strv() { local key="$1"; shift; printf '%s=%s\n' "$key" "$*"; }
 awt_configure_keybinding
 '''
     environment = os.environ.copy()
@@ -239,8 +239,8 @@ def test_one_scripted_accelerator_leaves_the_other_capture_available() -> None:
     assert result.returncode == 0, result.stderr
     assert "capture:TILING_HOTKEY\n" in result.stderr
     assert "capture:TILING_ALL_HOTKEY\n" not in result.stderr
-    assert "tile-focused-application-windows=<Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
     print(None)
 
 
@@ -255,8 +255,8 @@ def test_operation_captures_and_applies_both_accelerators() -> None:
     assert result.returncode == 0, result.stderr
     assert "capture:TILING_HOTKEY\n" in result.stderr
     assert "capture:TILING_ALL_HOTKEY\n" in result.stderr
-    assert "tile-focused-application-windows=<Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
     print(None)
 
 
@@ -272,6 +272,6 @@ def test_explicit_environment_values_bypass_interactive_capture() -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "capture:" not in result.stderr
-    assert "tile-focused-application-windows=<Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
     print(None)

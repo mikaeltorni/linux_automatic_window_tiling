@@ -7,15 +7,17 @@
            the installer default (AWT_BINDING in lib/tiling_setup.sh) so that
            deselecting that component leaves the always-on extension core
            usable instead of inert. -->
-      <default>['&lt;Super&gt;t']</default>
+      <default>['&lt;Super&gt;t', '&lt;Control&gt;&lt;Super&gt;t']</default>
       <summary>Tile focused application windows on the current workspace and monitor</summary>
+      <description>Only accelerators with Control include minimized windows.</description>
     </key>
     <key name="tile-all-windows" type="as">
-      <default>['&lt;Control&gt;&lt;Shift&gt;t']</default>
+      <default>['&lt;Super&gt;&lt;Shift&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Shift&gt;t']</default>
       <summary>Tile all eligible windows on the current workspace and monitor</summary>
       <description>
         Includes every movable, resizable, normal taskbar window on the focused
-        window's workspace and monitor, regardless of application identity.
+        window's workspace and monitor, regardless of application identity. Only
+        accelerators with Control include minimized windows.
       </description>
     </key>
     <key name="application-preferred-widths" type="as">

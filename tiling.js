@@ -14,21 +14,24 @@ export class WindowTiler {
    * Returns: undefined after initializing the instance's settings.
    */
   constructor(settings) {
-    console.log('WindowTiler constructor parameters', { 'this': this, settings });
+    print(`WindowTiler constructor parameters this=${this} settings=${settings}`);
     this._settings = settings;
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
    * Place the selected application or all windows, cycling a feasible layout and restoring a rejected one.
-   * Parameters: this - controller instance; mode - log label; anchorWindow - workspace/monitor anchor; applicationId - selected identity or null; background - preserve focus and suppress cycling.
+   * Parameters: this - controller instance; mode - log label; anchorWindow - focused or background window, or null for all apps without focus;
+   *   applicationId - selected identity or null; background - preserve focus and suppress cycling;
+   *   includeMinimized - opt in to restoring and tiling minimized windows.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false) {
-    console.log('tileWindowsOnMonitor parameters', { 'this': this, mode, anchorWindow, applicationId, background });
-    if (!isTileAnchor(anchorWindow)) {
+  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background) {
+    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized}`);
+    const anchor = isTileAnchor(anchorWindow) ? anchorWindow : null;
+    if (!anchor && (background || applicationId !== null)) {
       console.log(LOG_PREFIX + ':', `no tileable focused window; ignoring ${mode} tiling request`);
-      console.log(undefined);
+      print(undefined);
       return;
     }
 
@@ -37,20 +40,20 @@ export class WindowTiler {
       const workspace = background
         ? anchorWindow.get_workspace()
         : global.workspace_manager.get_active_workspace();
-      const monitorIndex = anchorWindow.get_monitor();
+      const monitorIndex = anchor?.get_monitor() ?? global.display.get_current_monitor();
       const workArea = workspace.get_work_area_for_monitor(monitorIndex);
       const windows = workspace.list_windows()
-        .filter(win => isTileCandidate(win, workspace, monitorIndex, applicationId))
+        .filter(win => isTileCandidate(win, workspace, monitorIndex, applicationId, includeMinimized))
         .sort((left, right) => left.get_stable_sequence() - right.get_stable_sequence());
 
-      const focusedIndex = windows.indexOf(anchorWindow);
+      const focusedIndex = windows.indexOf(anchor);
       if (focusedIndex > 0) {
         windows.splice(focusedIndex, 1);
-        windows.unshift(anchorWindow);
+        windows.unshift(anchor);
       }
       if (!canTileWorkArea(windows.length, workArea)) {
         console.log(LOG_PREFIX + ':', `nothing to tile (windows=${windows.length} workArea=${workArea.width}x${workArea.height})`);
-        console.log(undefined);
+        print(undefined);
         return;
       }
 
@@ -87,19 +90,19 @@ export class WindowTiler {
         if (!nextGrid) {
           windows.forEach((win, index) => restoreWindowState(win, states[index]));
           console.warn(LOG_PREFIX + ':', 'client minimum sizes prevent all windows fitting in the work area; previous window layout restored');
-          console.log(undefined);
+          print(undefined);
           return;
         }
         grid = nextGrid;
       }
 
-      if (!background) {
-        raiseWindow(anchorWindow, workspace);
+      if (!background && anchor) {
+        raiseWindow(anchor, workspace);
       }
     } catch (error) {
       console.error(LOG_PREFIX + ':', `failed to tile application windows: ${error}`);
     }
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -108,7 +111,7 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileParsedWindowGroups(identifiers) {
-    console.log('tileParsedWindowGroups parameters', { 'this': this, identifiers });
+    print(`tileParsedWindowGroups parameters this=${this} identifiers=${identifiers}`);
     const actors = global.get_window_actors();
     const anchors = new Map();
     for (const { raw: windowId, id: xid } of identifiers) {
@@ -134,7 +137,7 @@ export class WindowTiler {
     for (const [anchor, applicationId] of anchors.values()) {
       this.tileWindowsOnMonitor('background application', anchor, applicationId, true);
     }
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -143,38 +146,38 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileWindowGroup(windowId) {
-    console.log('tileWindowGroup parameters', { 'this': this, windowId });
+    print(`tileWindowGroup parameters this=${this} windowId=${windowId}`);
     this.tileWindowGroups([windowId]);
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
-   * Tile every eligible application on the focused monitor.
-   * Parameters: this - controller instance; none beyond the controller receiver.
+   * Tile eligible windows from every application on the focused or current monitor.
+   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileAllWindows() {
-    console.log('tileAllWindows parameters', { 'this': this });
-    this.tileWindowsOnMonitor('all applications', getFocusWindow());
-    console.log(undefined);
+  tileAllWindows(includeMinimized = false) {
+    print(`tileAllWindows parameters this=${this} includeMinimized=${includeMinimized}`);
+    this.tileWindowsOnMonitor('all applications', getFocusWindow(), null, false, includeMinimized);
+    print(undefined);
   }
 
   /**
    * Tile the focused application group on its current monitor and workspace.
-   * Parameters: this - controller instance; none beyond the controller receiver.
+   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileFocusedApplicationWindows() {
-    console.log('tileFocusedApplicationWindows parameters', { 'this': this });
+  tileFocusedApplicationWindows(includeMinimized = false) {
+    print(`tileFocusedApplicationWindows parameters this=${this} includeMinimized=${includeMinimized}`);
     const focusedWindow = getFocusWindow();
     const applicationId = focusedWindow ? getWindowApplicationId(focusedWindow) : null;
     if (!isTileAnchor(focusedWindow, applicationId)) {
       console.log(LOG_PREFIX + ':', 'no tileable focused window; ignoring focused application tiling request');
-      console.log(undefined);
+      print(undefined);
       return;
     }
-    this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId);
-    console.log(undefined);
+    this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId, false, includeMinimized);
+    print(undefined);
   }
 
   /**
@@ -183,9 +186,9 @@ export class WindowTiler {
    * Returns: undefined after dispatching the parsed request.
    */
   tileWindowGroups(windowIds) {
-    console.log('tileWindowGroups parameters', { 'this': this, windowIds });
+    print(`tileWindowGroups parameters this=${this} windowIds=${windowIds}`);
     const identifiers = parseWindowIds(windowIds);
     this.tileParsedWindowGroups(identifiers);
-    console.log(undefined);
+    print(undefined);
   }
 }

@@ -114,10 +114,10 @@ global.workspace_manager = { get_active_workspace: () => workspace };
     invocation = f'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
-handlers.get({json.dumps(binding)})();
+handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {68 if infeasible else 64} }});
 const first = windows.map(window => ({{ ...window.frame }}));
 const firstStates = state();
-handlers.get({json.dumps(binding)})();
+handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {68 if infeasible else 64} }});
 const second = windows.map(window => ({{ ...window.frame }}));
 const secondStates = state();
 extension.disable();

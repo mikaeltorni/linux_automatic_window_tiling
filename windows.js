@@ -15,10 +15,10 @@ import { isPositive } from './layout.js';
  * Returns: whether this window can identify the requested tiling scope.
  */
 export function isTileAnchor(win, applicationId = undefined) {
-  console.log('isTileAnchor parameters', { win, applicationId });
+  print(`isTileAnchor parameters win=${win} applicationId=${applicationId}`);
   const result = Boolean(win) && typeof win.get_monitor === 'function'
     && (applicationId === undefined || Boolean(applicationId));
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -28,9 +28,9 @@ export function isTileAnchor(win, applicationId = undefined) {
  * Returns: whether the application group can be placed on that workspace.
  */
 export function isApplicationWorkspace(workspace, applicationId) {
-  console.log('isApplicationWorkspace parameters', { workspace, applicationId });
+  print(`isApplicationWorkspace parameters workspace=${workspace} applicationId=${applicationId}`);
   const result = Boolean(workspace) && Boolean(applicationId);
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -66,10 +66,10 @@ export function isValidWindowId(id) {
  * Returns: maximization flags, or zero when no reader is available.
  */
 export function getWindowMaximizeFlags(win) {
-  console.log('getWindowMaximizeFlags parameters', { win });
+  print(`getWindowMaximizeFlags parameters win=${win}`);
   const read = win.get_maximize_flags ?? win.get_maximized;
   const result = typeof read === 'function' ? read.call(win) : 0;
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -79,12 +79,12 @@ export function getWindowMaximizeFlags(win) {
  * Returns: undefined after updating maximization.
  */
 export function setWindowMaximizeFlags(win, flags, enabled) {
-  console.log('setWindowMaximizeFlags parameters', { win, flags, enabled });
+  print(`setWindowMaximizeFlags parameters win=${win} flags=${flags} enabled=${enabled}`);
   const change = enabled
     ? (win.set_maximize_flags ?? win.maximize)
     : (win.set_unmaximize_flags ?? win.unmaximize);
   change.call(win, flags);
-  console.log(undefined);
+  print(undefined);
 }
 
 /**
@@ -111,9 +111,9 @@ export function getFocusWindow() {
  * Returns: whether it permits frame resizing and moving after restoring maximization.
  */
 function canTileWindow(win) {
-  console.log('canTileWindow parameters', { win });
+  print(`canTileWindow parameters win=${win}`);
   if (!win || typeof win.move_resize_frame !== 'function') {
-    console.log(false);
+    print(false);
     return false;
   }
   if (typeof win.allows_resize === 'function' && !win.allows_resize()) {
@@ -122,15 +122,15 @@ function canTileWindow(win) {
     // prepareWindow() will restore accepted windows before moving them.
     const maximized = getWindowMaximizeFlags(win);
     if (!maximized || !win.resizeable || typeof win.unmaximize !== 'function') {
-      console.log(false);
+      print(false);
       return false;
     }
   }
   if (typeof win.allows_move === 'function' && !win.allows_move()) {
-    console.log(false);
+    print(false);
     return false;
   }
-  console.log(true);
+  print(true);
   return true;
 }
 
@@ -216,28 +216,31 @@ export function getTileGroupKey(applicationId) {
  * kitty and `kitty-agent-*` provider icons). Omitting the identity selects all
  * eligible applications on that monitor.
  *
- * @param {Meta.Window} win - Window to test.
- * @param {Meta.Workspace} workspace - Active workspace constraint.
- * @param {number} monitorIndex - Monitor index constraint.
- * @param {string|null} [applicationId=null] - Focused window's application
- *   identity, or null to include every eligible application.
- * @returns {boolean} True when the window should be tiled.
+ * Parameters: win - candidate window; workspace - target workspace; monitorIndex - target monitor;
+ *   applicationId - selected tile group identity, or null for all applications;
+ *   includeMinimized - allow windows that are currently minimized.
+ * Returns: whether the window is eligible for tiling.
  */
-export function isTileCandidate(win, workspace, monitorIndex, applicationId = null) {
-  if (!canTileWindow(win)) {
+export function isTileCandidate(win, workspace, monitorIndex, applicationId = null, includeMinimized = false) {
+  print(`isTileCandidate parameters win=${win} workspace=${workspace} monitorIndex=${monitorIndex} applicationId=${applicationId} includeMinimized=${includeMinimized}`);
+  if ((!includeMinimized && win?.minimized) || !canTileWindow(win)) {
+    print(false);
     return false;
   }
   if (applicationId != null) {
     const focusedGroup = getTileGroupKey(applicationId);
     const windowGroup = getTileGroupKey(getWindowApplicationId(win));
     if (!focusedGroup || windowGroup !== focusedGroup) {
+      print(false);
       return false;
     }
   }
   if (typeof win.get_monitor !== 'function' || win.get_monitor() !== monitorIndex) {
+    print(false);
     return false;
   }
   if (typeof win.located_on_workspace === 'function' && !win.located_on_workspace(workspace)) {
+    print(false);
     return false;
   }
 
@@ -245,11 +248,14 @@ export function isTileCandidate(win, workspace, monitorIndex, applicationId = nu
     ? win.is_skip_taskbar()
     : win.skip_taskbar;
   if (skipTaskbar) {
+    print(false);
     return false;
   }
 
-  return typeof win.get_window_type !== 'function'
+  const result = typeof win.get_window_type !== 'function'
     || win.get_window_type() === Meta.WindowType.NORMAL;
+  print(result);
+  return result;
 }
 
 /**
@@ -262,7 +268,7 @@ export function isTileCandidate(win, workspace, monitorIndex, applicationId = nu
  * Returns: undefined after restoring its movable, resizable state.
  */
 export function prepareWindow(win) {
-  console.log('prepareWindow parameters', { win });
+  print(`prepareWindow parameters win=${win}`);
   const maximized = getWindowMaximizeFlags(win);
   if (maximized) {
     setWindowMaximizeFlags(win, maximized, false);
@@ -273,7 +279,7 @@ export function prepareWindow(win) {
   if (typeof win.unminimize === 'function') {
     win.unminimize();
   }
-  console.log(undefined);
+  print(undefined);
 }
 
 /**
@@ -285,14 +291,14 @@ export function prepareWindow(win) {
  * Returns: the accepted frame rectangle, or null when it cannot be read.
  */
 export function placeWindowInTile(win, tile) {
-  console.log('placeWindowInTile parameters', { win, tile });
+  print(`placeWindowInTile parameters win=${win} tile=${tile}`);
   prepareWindow(win);
   win.move_resize_frame(true, tile.x, tile.y, tile.width, tile.height);
   if (typeof win.move_frame === 'function') {
     win.move_frame(true, tile.x, tile.y);
   }
   const result = typeof win.get_frame_rect === 'function' ? win.get_frame_rect() : null;
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -302,14 +308,14 @@ export function placeWindowInTile(win, tile) {
  * Returns: the original frame, maximization flags, fullscreen and minimized states.
  */
 export function captureWindowState(win) {
-  console.log('captureWindowState parameters', { win });
+  print(`captureWindowState parameters win=${win}`);
   const result = {
     frame: typeof win.get_frame_rect === 'function' ? win.get_frame_rect() : null,
     maximized: getWindowMaximizeFlags(win),
     fullscreen: typeof win.is_fullscreen === 'function' ? win.is_fullscreen() : Boolean(win.fullscreen),
     minimized: Boolean(win.minimized),
   };
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -319,7 +325,7 @@ export function captureWindowState(win) {
  * Returns: undefined after restoring its frame and previous window states.
  */
 export function restoreWindowState(win, state) {
-  console.log('restoreWindowState parameters', { win, state });
+  print(`restoreWindowState parameters win=${win} state=${state}`);
   if (state.frame) {
     placeWindowInTile(win, state.frame);
   }
@@ -332,7 +338,7 @@ export function restoreWindowState(win, state) {
   if (state.minimized && typeof win.minimize === 'function') {
     win.minimize();
   }
-  console.log(undefined);
+  print(undefined);
 }
 
 /**

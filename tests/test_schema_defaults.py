@@ -62,25 +62,38 @@ def parse_script_defaults() -> dict[str, str]:
     return found
 
 
-def as_schema_literal(value: str, key_type: str) -> str:
-    """Render an installer default the way the gschema `<default>` spells it."""
-    if key_type == "as":
-        # The installer takes a comma-separated list; the schema takes a GVariant
-        # string array. An empty installer value means "no entries".
+def as_schema_literal(value: str, key_type: str, paired_binding: bool) -> str:
+    """Render an installer default in the schema's GVariant format.
+
+    Parameters: value - installer default; key_type - GVariant type; paired_binding - expect a Ctrl variant.
+    Returns: the expected schema literal.
+    """
+    print(f"value={value}, key_type={key_type}, paired_binding={paired_binding}")
+    if paired_binding:
+        result = f"['{value}', '<Control>{value}']"
+    elif key_type == "as":
         items = [item for item in value.split(",") if item]
-        return "[" + ", ".join(f"'{item}'" for item in items) + "]"
-    return value
+        result = "[" + ", ".join(f"'{item}'" for item in items) + "]"
+    else:
+        result = value
+    print(result)
+    return result
 
 
 def test_schema_defaults_match_script_defaults() -> None:
-    """A deselected component must leave the documented default in place."""
+    """Keep the documented default when a component is deselected.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
     schema_defaults = parse_schema_defaults()
     script_defaults = parse_script_defaults()
 
     mismatches = []
     for key, (var, key_type) in MANAGED_KEYS.items():
         assert key in schema_defaults, f"{key} missing from {SCHEMA_PATH}"
-        expected = as_schema_literal(script_defaults[var], key_type)
+        expected = as_schema_literal(script_defaults[var], key_type, key.startswith("tile-"))
         actual = schema_defaults[key]
         if actual != expected:
             mismatches.append(
@@ -92,6 +105,7 @@ def test_schema_defaults_match_script_defaults() -> None:
         "gschema defaults drifted from the installer defaults, so deselecting "
         "the matching component changes behavior:\n  " + "\n  ".join(mismatches)
     )
+    print(None)
 
 
 def test_binding_default_is_a_real_accelerator() -> None:
