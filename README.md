@@ -8,7 +8,7 @@ This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), 
 
 Linux Automatic Window Tiling is a GNOME Shell extension for shortcut-driven tiling of same-application windows or all eligible windows.
 
-By default, `Super+T` tiles windows from the focused app and `Ctrl+Shift+T` tiles all eligible windows on the current workspace and monitor. A keybinding or D-Bus request starts tiling; opening a window by itself does not reflow the layout.
+By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. Tiling starts from a shortcut or D-Bus request.
 
 [Quick start](#quick-start) · [Features](#features-of-gnome-shell-window-tiling) · [Dependencies](#repository-dependencies) · [Installation](#install-the-gnome-shell-window-tiling-extension) · [Configuration](#configure-gnome-shell-window-tiling) · [Development](#developing-the-gnome-shell-window-tiling-extension) · [Contributing](#contributing) · [Integration](#integrating-gnome-shell-window-tiling) · [FAQ](#gnome-shell-window-tiling-faq) · [License](#license)
 
@@ -21,9 +21,17 @@ bash install.sh --list-components
 bash install.sh --standalone
 ```
 
-Focus an app window and press `Super+T` to tile that app's windows. Press `Ctrl+Shift+T` to tile every eligible window on the same workspace and monitor.
+| Shortcut | Windows tiled |
+| --- | --- |
+| `Super+T` | Non-minimized windows from the focused app |
+| `Super+Ctrl+T` | Windows from the focused app, including minimized windows |
+| `Super+Shift+T` | Non-minimized windows from all eligible apps |
+| `Super+Ctrl+Shift+T` | Windows from all eligible apps, including minimized windows |
 
-![Diagram of two GNOME Shell tiling modes: Super+T arranges windows from the focused app, while Ctrl+Shift+T arranges eligible windows from several apps](docs/window-tiling-modes.svg)
+Tiling stays on the active workspace and the focused window's monitor. The
+Shift shortcuts use the current monitor when there is no focused app window.
+
+![Super+T tiles the focused app, and Super+Shift+T tiles across apps. Add Ctrl to either shortcut to include minimized windows.](docs/window-tiling-modes.svg)
 
 ## Repository dependencies
 
@@ -39,15 +47,13 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
 ## Features of GNOME Shell Window Tiling
 
 - Only normal, taskbar-visible windows are tiled.
-- Windows must match the focused application's tile group: exact identity for
-  most apps, with plain `kitty` and per-provider `kitty-agent-*` model-icon
-  terminals co-tiling as one family (icons stay distinct via real WM_CLASS).
-- Windows must already be on the focused window's workspace and monitor.
+- `Super+T` targets the focused application's tile group. Plain `kitty` and
+  per-provider `kitty-agent-*` terminals tile as one group while keeping their
+  separate taskbar icons.
 - Maximized matching windows remain eligible: Super+T restores them before
   placing them in the grid, including when the focused window is maximized.
   Windows outside the selected application, workspace, or monitor keep their state.
-- Ctrl+Shift+T includes every eligible application on the focused window's
-  workspace and monitor, using one balanced grid for the mixed window set.
+- `Super+Shift+T` uses one balanced grid for windows from different applications.
 - One window fills the monitor work area.
 - Two windows tile left/right when their minimum widths fit.
 - Four windows start with a 2x2 grid.
@@ -154,18 +160,21 @@ and `--auth` to enable the framework's authentication option.
 ### Available components
 
 All components are default-on, so a plain install reproduces the extension's
-built-in behavior. Each writes a single gsettings key, so behavior stays fully
-customizable without editing the extension source:
+built-in behavior. Components write the following GSettings keys.
 
 | Component | gsettings key | Env override | Default |
 | --- | --- | --- | --- |
-| `keybinding` | `tile-focused-application-windows`, `tile-all-windows` | `AWT_BINDING`, `AWT_ALL_BINDING` | `<Super>t`, `<Control><Shift>t` |
+| `keybinding` | `tile-focused-application-windows`, `tile-all-windows` | `AWT_BINDING`, `AWT_ALL_BINDING` | `<Super>t`, `<Super><Shift>t` |
 | `per_app_widths` | `application-preferred-widths` | `AWT_APP_WIDTHS` | `kitty:1300` |
 | `portrait_stacking` | `portrait-minimum-tile-height` | `AWT_PORTRAIT_MIN_HEIGHT` | `0` |
 
-`AWT_ALL_BINDING` changes the monitor-wide all-window accelerator while keeping
-Ctrl+Shift+T as the default. `AWT_APP_WIDTHS` is a comma- or space-separated list
-of `name:width` entries.
+`AWT_BINDING` selects the focused-app accelerator and `AWT_ALL_BINDING` selects
+the all-app accelerator. The installer adds the Ctrl variant to each configured
+shortcut. A shortcut that already includes Ctrl is registered once and always
+includes minimized windows. To update shortcuts saved by an earlier release,
+apply the `keybinding` component with your preferred base accelerators.
+
+`AWT_APP_WIDTHS` is a comma- or space-separated list of `name:width` entries.
 A `portrait-minimum-tile-height` of `0` (the default) keeps portrait monitors in a
 single, full-height column (pure vertical stacking, top to bottom). Set a positive
 value (for example `1080`) to wrap windows into side-by-side columns once a column
@@ -280,7 +289,7 @@ Super+Y binding):
 ```bash
 mapfile -t window_ids < <(xdotool search --onlyvisible --desktop "$(xdotool get_desktop)" --class Gnome-terminal)
 python3 tests/check_vm_tiling.py --key super+t --windows "${window_ids[@]}"
-python3 tests/check_vm_tiling.py --key ctrl+shift+t --windows "${window_ids[@]}"
+python3 tests/check_vm_tiling.py --key super+shift+t --windows "${window_ids[@]}"
 ```
 
 For a window set known to exceed the available grid capacity, add
@@ -290,7 +299,7 @@ Pass every eligible window ID, including other applications for the all-window
 shortcut. Replace the `ID1` placeholders with numeric X11 window IDs:
 
 ```bash
-python3 tests/check_vm_tiling.py --expect-unchanged --key ctrl+shift+t --windows ID1 ID2 ID3 ID4
+python3 tests/check_vm_tiling.py --expect-unchanged --key super+shift+t --windows ID1 ID2 ID3 ID4
 ```
 
 ## Contributing
@@ -361,7 +370,7 @@ step simply clears that receipt on uninstall.
 
 ### How do I tile every eligible application window?
 
-Press `Ctrl+Shift+T` to arrange all eligible windows on the focused window's workspace and monitor. Applications outside that workspace or monitor keep their current layout.
+Press `Super+Shift+T` to tile non-minimized windows from every eligible application. Press `Super+Ctrl+Shift+T` to restore and tile minimized windows too.
 
 ### Does the extension tile when an application opens?
 

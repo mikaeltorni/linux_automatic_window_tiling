@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-labelledby="title description">
   <title id="title">Keyboard-triggered GNOME Shell window tiling</title>
-  <desc id="description">Super plus T arranges three windows from the focused application. Control plus Shift plus T arranges eligible windows from several applications. Both modes stay on the current workspace and monitor.</desc>
+  <desc id="description">Super plus T arranges three windows from the focused application. Super plus Shift plus T arranges eligible windows from several applications. Add Control to either shortcut to include minimized windows.</desc>
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#101c2e"/>
@@ -42,7 +42,7 @@
     <rect x="664" y="148" width="560" height="350" rx="20" fill="#f7f9fc"/>
     <text x="692" y="190" fill="#15243a" font-family="Inter,Arial,sans-serif" font-size="21" font-weight="700">All eligible applications</text>
     <rect x="692" y="210" width="250" height="38" rx="19" fill="#e4e4ff"/>
-    <text x="817" y="235" text-anchor="middle" fill="#433795" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700">Ctrl + Shift + T</text>
+    <text x="817" y="235" text-anchor="middle" fill="#433795" font-family="Inter,Arial,sans-serif" font-size="17" font-weight="700">Super + Shift + T</text>
     <rect x="692" y="268" width="504" height="196" rx="12" fill="#dce5ef" stroke="#9aaec2" stroke-width="2"/>
     <rect x="692" y="268" width="504" height="27" rx="12" fill="#263b55"/>
     <circle cx="709" cy="281" r="4" fill="#fb7185"/>
