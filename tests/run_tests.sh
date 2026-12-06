@@ -32,6 +32,7 @@ python3 tests/check_export_stream.py
 
 printf '%s\n' 'Checking installer shell syntax'
 bash -n install.sh lib/*.sh installer/*.sh scripts/*.sh tests/run_tests.sh
+bash -n tests/run_isolated_gnome.sh
 
 printf '%s\n' 'Validating GSettings schemas'
 glib-compile-schemas --strict schemas
