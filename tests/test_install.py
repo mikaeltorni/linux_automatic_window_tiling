@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from js_runtime import collect_modules, run_extension
+from js_runtime import GJS_PRINT_SHIM, collect_modules, run_extension
 
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def _run_window_helpers(function_names, body):
     for name in function_names:
         assert f"function {name}(" in source, name
     functions = "\n".join(collect_modules(WINDOW_MODULE, set()))
-    result = _run_javascript(functions, body)
+    result = _run_javascript(GJS_PRINT_SHIM + functions, body)
     print(result)
     return result
 

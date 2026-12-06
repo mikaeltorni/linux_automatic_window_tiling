@@ -14,9 +14,9 @@ export class WindowTiler {
    * Returns: undefined after initializing the instance's settings.
    */
   constructor(settings) {
-    console.log('WindowTiler constructor parameters', { 'this': this, settings });
+    print(`WindowTiler constructor parameters this=${this} settings=${settings}`);
     this._settings = settings;
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -25,10 +25,10 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false) {
-    console.log('tileWindowsOnMonitor parameters', { 'this': this, mode, anchorWindow, applicationId, background });
+    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background}`);
     if (!isTileAnchor(anchorWindow)) {
       console.log(LOG_PREFIX + ':', `no tileable focused window; ignoring ${mode} tiling request`);
-      console.log(undefined);
+      print(undefined);
       return;
     }
 
@@ -50,7 +50,7 @@ export class WindowTiler {
       }
       if (!canTileWorkArea(windows.length, workArea)) {
         console.log(LOG_PREFIX + ':', `nothing to tile (windows=${windows.length} workArea=${workArea.width}x${workArea.height})`);
-        console.log(undefined);
+        print(undefined);
         return;
       }
 
@@ -87,7 +87,7 @@ export class WindowTiler {
         if (!nextGrid) {
           windows.forEach((win, index) => restoreWindowState(win, states[index]));
           console.warn(LOG_PREFIX + ':', 'client minimum sizes prevent all windows fitting in the work area; previous window layout restored');
-          console.log(undefined);
+          print(undefined);
           return;
         }
         grid = nextGrid;
@@ -99,7 +99,7 @@ export class WindowTiler {
     } catch (error) {
       console.error(LOG_PREFIX + ':', `failed to tile application windows: ${error}`);
     }
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -108,7 +108,7 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileParsedWindowGroups(identifiers) {
-    console.log('tileParsedWindowGroups parameters', { 'this': this, identifiers });
+    print(`tileParsedWindowGroups parameters this=${this} identifiers=${identifiers}`);
     const actors = global.get_window_actors();
     const anchors = new Map();
     for (const { raw: windowId, id: xid } of identifiers) {
@@ -134,7 +134,7 @@ export class WindowTiler {
     for (const [anchor, applicationId] of anchors.values()) {
       this.tileWindowsOnMonitor('background application', anchor, applicationId, true);
     }
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -143,9 +143,9 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileWindowGroup(windowId) {
-    console.log('tileWindowGroup parameters', { 'this': this, windowId });
+    print(`tileWindowGroup parameters this=${this} windowId=${windowId}`);
     this.tileWindowGroups([windowId]);
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -154,9 +154,9 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileAllWindows() {
-    console.log('tileAllWindows parameters', { 'this': this });
+    print(`tileAllWindows parameters this=${this}`);
     this.tileWindowsOnMonitor('all applications', getFocusWindow());
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -165,16 +165,16 @@ export class WindowTiler {
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileFocusedApplicationWindows() {
-    console.log('tileFocusedApplicationWindows parameters', { 'this': this });
+    print(`tileFocusedApplicationWindows parameters this=${this}`);
     const focusedWindow = getFocusWindow();
     const applicationId = focusedWindow ? getWindowApplicationId(focusedWindow) : null;
     if (!isTileAnchor(focusedWindow, applicationId)) {
       console.log(LOG_PREFIX + ':', 'no tileable focused window; ignoring focused application tiling request');
-      console.log(undefined);
+      print(undefined);
       return;
     }
     this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId);
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -183,9 +183,9 @@ export class WindowTiler {
    * Returns: undefined after dispatching the parsed request.
    */
   tileWindowGroups(windowIds) {
-    console.log('tileWindowGroups parameters', { 'this': this, windowIds });
+    print(`tileWindowGroups parameters this=${this} windowIds=${windowIds}`);
     const identifiers = parseWindowIds(windowIds);
     this.tileParsedWindowGroups(identifiers);
-    console.log(undefined);
+    print(undefined);
   }
 }

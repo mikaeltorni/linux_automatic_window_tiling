@@ -31,7 +31,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
    * Returns: undefined after registering callbacks and the bus name.
    */
   enable() {
-    console.log('AutomaticWindowTilingExtension.enable parameters', { 'this': this });
+    print(`AutomaticWindowTilingExtension.enable parameters this=${this}`);
     this._settings = this.getSettings();
     this._tiler = new WindowTiler(this._settings);
     Main.wm.addKeybinding(TILE_KEY, this._settings, Meta.KeyBindingFlags.NONE,
@@ -47,7 +47,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
       Gio.DBus.session, DBUS_BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null,
     );
     console.log(`${LOG_PREFIX}: enabled; focused-application and all-window tiling keybindings registered`);
-    console.log(undefined);
+    print(undefined);
   }
 
   /**
@@ -56,7 +56,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
    * Returns: undefined after releasing registered resources.
    */
   disable() {
-    console.log('AutomaticWindowTilingExtension.disable parameters', { 'this': this });
+    print(`AutomaticWindowTilingExtension.disable parameters this=${this}`);
     if (this._dbusOwnerId) {
       Gio.bus_unown_name(this._dbusOwnerId);
       this._dbusOwnerId = null;
@@ -70,6 +70,6 @@ export default class AutomaticWindowTilingExtension extends Extension {
     this._tiler = null;
     this._settings = null;
     console.log(`${LOG_PREFIX}: disabled; tiling keybinding removed`);
-    console.log(undefined);
+    print(undefined);
   }
 }

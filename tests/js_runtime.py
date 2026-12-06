@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 
+GJS_PRINT_SHIM = "const print = (...values) => console.log(...values);\n"
 ROOT = Path(__file__).resolve().parents[1]
 IMPORT = re.compile(r"^import[\s\S]*?;\n", re.MULTILINE)
 LOCAL_IMPORT = re.compile(r"^import[\s\S]*?from\s*['\"](\./[^'\"]+)['\"]\s*;", re.MULTILINE)
@@ -47,7 +48,7 @@ def run_extension(stubs, invocation):
     if node is None:
         pytest.skip("node is required for the public extension harness")
     source = "\n".join(collect_modules(ROOT / "extension.js", set()))
-    completed = subprocess.run([node, "-e", stubs + "\n" + source + "\n" + invocation],
+    completed = subprocess.run([node, "-e", GJS_PRINT_SHIM + stubs + "\n" + source + "\n" + invocation],
                                text=True, capture_output=True, check=True)
     result = json.loads(completed.stdout.strip().splitlines()[-1])
     print(result)
