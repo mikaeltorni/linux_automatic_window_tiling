@@ -1,0 +1,106 @@
+"""Check which windows the four GNOME tiling accelerators restore and move."""
+
+from js_runtime import run_extension
+
+
+def test_ctrl_and_shift_independently_control_tiling_scope():
+    """Verify all four public hotkeys with same-app and other-app windows.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = r'''
+const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
+const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
+const Shell = { ActionMode: { NORMAL: 1 } };
+const handlers = new Map();
+const Main = { wm: {
+  addKeybinding: (key, settings, flags, mode, handler) => handlers.set(key, handler),
+  removeKeybinding: key => handlers.delete(key),
+} };
+const Extension = class {
+  getSettings() { return { get_strv: () => [], get_int: () => 0 }; }
+};
+const Gio = {
+  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
+  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
+  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
+};
+const workArea = { x: 0, y: 30, width: 1200, height: 800 };
+const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () => windows };
+let windows;
+global.workspace_manager = { get_active_workspace: () => workspace };
+'''
+    invocation = r'''
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+const results = {};
+for (const [shortcut, key, mask, noFocus = false] of [
+  ['Super+T', 'tile-focused-application-windows', 64],
+  ['Super+Ctrl+T', 'tile-focused-application-windows', 68],
+  ['Super+Shift+T', 'tile-all-windows', 65],
+  ['Super+Ctrl+Shift+T', 'tile-all-windows', 69],
+  ['Super+Ctrl+Shift+T without focus', 'tile-all-windows', 69, true],
+]) {
+  const moved = [];
+  const restored = [];
+  windows = [
+    ['anchor', 'terminal', false, 0],
+    ['same visible', 'terminal', false, 0],
+    ['same minimized', 'terminal', true, 0],
+    ['other visible', 'editor', false, 0],
+    ['other minimized', 'editor', true, 0],
+    ['other monitor', 'terminal', true, 1],
+  ].map(([label, app, minimized, monitor], index) => {
+    const win = {
+      label, minimized: minimized || noFocus,
+      get_frame_rect: () => ({ x: 40, y: 40, width: 150, height: 150 }),
+      get_gtk_application_id: () => app,
+      get_stable_sequence: () => index,
+      get_monitor: () => monitor,
+      get_window_type: () => Meta.WindowType.NORMAL,
+      move_resize_frame: () => moved.push(label),
+      unminimize: () => {
+        if (win.minimized) restored.push(label);
+        win.minimized = false;
+      },
+    };
+    return win;
+  });
+  global.display = { focus_window: noFocus ? null : windows[0], get_current_monitor: () => 0 };
+  handlers.get(key)(global.display, null, { get_mask: () => mask });
+  results[shortcut] = { moved, restored, minimized: windows.filter(win => win.minimized).map(win => win.label) };
+}
+extension.disable();
+process.stdout.write(JSON.stringify(results));
+'''
+    results = run_extension(stubs, invocation)
+    assert results == {
+        "Super+T": {
+            "moved": ["anchor", "same visible"],
+            "restored": [],
+            "minimized": ["same minimized", "other minimized", "other monitor"],
+        },
+        "Super+Ctrl+T": {
+            "moved": ["anchor", "same visible", "same minimized"],
+            "restored": ["same minimized"],
+            "minimized": ["other minimized", "other monitor"],
+        },
+        "Super+Shift+T": {
+            "moved": ["anchor", "same visible", "other visible"],
+            "restored": [],
+            "minimized": ["same minimized", "other minimized", "other monitor"],
+        },
+        "Super+Ctrl+Shift+T": {
+            "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
+            "restored": ["same minimized", "other minimized"],
+            "minimized": ["other monitor"],
+        },
+        "Super+Ctrl+Shift+T without focus": {
+            "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
+            "restored": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
+            "minimized": ["other monitor"],
+        },
+    }
+    print(None)

@@ -256,8 +256,8 @@ def test_clean_install_and_reinstall_deploy_complete_runtime(installer_environme
         for source in checkout.glob("*.js"):
             assert (target / source.name).read_bytes() == source.read_bytes(), source.name
     calls = effects.read_text()
-    assert "tile-focused-application-windows\t['<Super>y']" in calls, calls
-    assert "tile-all-windows\t['<Super><Shift>y']" in calls, calls
+    assert "tile-focused-application-windows\t['<Super>y', '<Control><Super>y']" in calls, calls
+    assert "tile-all-windows\t['<Super><Shift>y', '<Control><Super><Shift>y']" in calls, calls
     print(None)
 
 
@@ -289,7 +289,9 @@ def test_standalone_install_needs_no_framework_or_git_access(installer_environme
     assert "network-attempt" not in calls, calls
     assert "application-preferred-widths" in calls and "portrait-minimum-tile-height" in calls
     binding = "<Super>y" if len(arguments) > 1 else "<Super>t"
-    assert f"tile-focused-application-windows\t['{binding}']" in calls, calls
+    all_binding = binding.replace("<Super>", "<Super><Shift>")
+    assert f"tile-focused-application-windows\t['{binding}', '<Control>{binding}']" in calls, calls
+    assert f"tile-all-windows\t['{all_binding}', '<Control>{all_binding}']" in calls, calls
     assert "Installed automatic-window-tiling@local." in result.stdout
     print(None)
 

@@ -217,12 +217,13 @@ export function getTileGroupKey(applicationId) {
  * eligible applications on that monitor.
  *
  * Parameters: win - candidate window; workspace - target workspace; monitorIndex - target monitor;
- *   applicationId - selected tile group identity, or null for all applications.
+ *   applicationId - selected tile group identity, or null for all applications;
+ *   includeMinimized - allow windows that are currently minimized.
  * Returns: whether the window is eligible for tiling.
  */
-export function isTileCandidate(win, workspace, monitorIndex, applicationId = null) {
-  print(`isTileCandidate parameters win=${win} workspace=${workspace} monitorIndex=${monitorIndex} applicationId=${applicationId}`);
-  if (!canTileWindow(win)) {
+export function isTileCandidate(win, workspace, monitorIndex, applicationId = null, includeMinimized = false) {
+  print(`isTileCandidate parameters win=${win} workspace=${workspace} monitorIndex=${monitorIndex} applicationId=${applicationId} includeMinimized=${includeMinimized}`);
+  if ((!includeMinimized && win?.minimized) || !canTileWindow(win)) {
     print(false);
     return false;
   }

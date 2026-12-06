@@ -1,5 +1,6 @@
 /** Register the extension's shortcuts and D-Bus interface, and release them on disable. */
 
+import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
@@ -23,10 +24,22 @@ const DBUS_INTERFACE_XML = `
   </interface>
 </node>`;
 
+/**
+ * Read the Ctrl opt-in from the accelerator Mutter matched.
+ * Parameters: binding - triggered Meta.KeyBinding.
+ * Returns: whether the matched shortcut includes Control.
+ */
+function includesMinimizedWindows(binding) {
+  print(`includesMinimizedWindows parameters binding=${binding}`);
+  const result = Boolean(binding.get_mask() & Clutter.ModifierType.CONTROL_MASK);
+  print(result);
+  return result;
+}
+
 /** Own the GNOME resources associated with one enabled extension instance. */
 export default class AutomaticWindowTilingExtension extends Extension {
   /**
-   * Register both shortcuts and expose the existing background-placement API.
+   * Register both tiling scopes and expose the existing background-placement API.
    * Parameters: this - GNOME extension instance.
    * Returns: undefined after registering callbacks and the bus name.
    */
@@ -35,9 +48,11 @@ export default class AutomaticWindowTilingExtension extends Extension {
     this._settings = this.getSettings();
     this._tiler = new WindowTiler(this._settings);
     Main.wm.addKeybinding(TILE_KEY, this._settings, Meta.KeyBindingFlags.NONE,
-      Shell.ActionMode.NORMAL, () => this._tiler.tileFocusedApplicationWindows());
+      Shell.ActionMode.NORMAL, (_display, _window, binding) =>
+        this._tiler.tileFocusedApplicationWindows(includesMinimizedWindows(binding)));
     Main.wm.addKeybinding(ALL_TILE_KEY, this._settings, Meta.KeyBindingFlags.NONE,
-      Shell.ActionMode.NORMAL, () => this._tiler.tileAllWindows());
+      Shell.ActionMode.NORMAL, (_display, _window, binding) =>
+        this._tiler.tileAllWindows(includesMinimizedWindows(binding)));
     this._dbusObject = Gio.DBusExportedObject.wrapJSObject(DBUS_INTERFACE_XML, {
       TileWindowGroup: windowId => this._tiler.tileWindowGroup(windowId),
       TileWindowGroups: windowIds => this._tiler.tileWindowGroups(windowIds),

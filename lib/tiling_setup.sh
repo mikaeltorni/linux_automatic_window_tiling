@@ -31,7 +31,7 @@ PORTRAIT_MIN_HEIGHT_KEY="portrait-minimum-tile-height"
 # Defaults preserve the extension's built-in behavior. Override via the
 # environment to customize a clean or scripted install.
 AWT_BINDING="${AWT_BINDING:-<Super>t}"
-AWT_ALL_BINDING="${AWT_ALL_BINDING:-<Control><Shift>t}"
+AWT_ALL_BINDING="${AWT_ALL_BINDING:-<Super><Shift>t}"
 AWT_APP_WIDTHS="${AWT_APP_WIDTHS:-kitty:1300}"
 AWT_PORTRAIT_MIN_HEIGHT="${AWT_PORTRAIT_MIN_HEIGHT:-0}"
 
@@ -181,6 +181,22 @@ awt_install_standalone() {
   return 0
 }
 
+# Write the chosen accelerator and its Ctrl variant for one tiling scope.
+# Parameters: $1 - GSettings key; $2 - configured accelerator.
+# Returns: the GSettings write status.
+awt_set_tiling_accelerators() {
+  printf 'awt_set_tiling_accelerators parameters key=%s accelerator=%s\n' "$1" "$2" >&2
+  local key="$1" accelerator="$2" result=0
+  local -a accelerators=("$accelerator")
+  case "${accelerator,,}" in
+    ''|disabled|*'<control>'*|*'<ctrl>'*|*'<primary>'*) ;;
+    *) accelerators+=("<Control>$accelerator") ;;
+  esac
+  awt_set_strv "$key" "${accelerators[@]}" || result=$?
+  printf 'awt_set_tiling_accelerators return=%s\n' "$result" >&2
+  return "$result"
+}
+
 # Apply the focused-app and monitor-wide accelerators through the shared capture
 # helper when no scripted value was supplied; write both GSettings keys.
 # Parameters: none; values come from AWT_BINDING, AWT_ALL_BINDING and the shared
@@ -203,13 +219,13 @@ awt_configure_keybinding() {
     [[ -n "$typed_all" ]] && AWT_ALL_BINDING="$typed_all"
   fi
   installer_log "applying accelerator $AWT_BINDING for $BINDING_KEY"
-  awt_set_strv "$BINDING_KEY" "$AWT_BINDING" || {
+  awt_set_tiling_accelerators "$BINDING_KEY" "$AWT_BINDING" || {
     result=$?
     printf 'awt_configure_keybinding return=%s\n' "$result" >&2
     return "$result"
   }
   installer_log "applying accelerator $AWT_ALL_BINDING for $ALL_BINDING_KEY"
-  awt_set_strv "$ALL_BINDING_KEY" "$AWT_ALL_BINDING"
+  awt_set_tiling_accelerators "$ALL_BINDING_KEY" "$AWT_ALL_BINDING"
   result=$?
   printf 'awt_configure_keybinding return=%s\n' "$result" >&2
   return "$result"

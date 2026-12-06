@@ -126,7 +126,7 @@ def test_extension_filters_by_application_workspace_and_monitor():
     layout = (ROOT / "layout.js").read_text()
     windows = WINDOW_MODULE.read_text()
     assert "new WindowTiler(this._settings)" in lifecycle
-    assert "this._tiler.tileAllWindows()" in lifecycle
+    assert "this._tiler.tileAllWindows(includesMinimizedWindows(binding))" in lifecycle
     assert "tile-all-windows" in lifecycle
     assert "Main.wm.removeKeybinding(ALL_TILE_KEY)" in lifecycle
     for call in ("getWindowApplicationId", "getTileGroupKey", "placeWindowInTile(win, tile)",
@@ -155,7 +155,7 @@ def test_background_group_tiling_uses_anchor_workspace_without_focus_change():
     assert 'name="TileWindowGroup"' in lifecycle
     assert 'name="TileWindowGroups"' in lifecycle
     for call in ("workspace.index()", "anchor.get_monitor()", "anchors.set(key, [anchor, applicationId])",
-                 "anchorWindow.get_workspace()", "background ? null : detectTiledOrder", "if (!background)"):
+                 "anchorWindow.get_workspace()", "background ? null : detectTiledOrder", "if (!background && anchor)"):
         assert call in source, call
     assert "this._dbusObject.unexport()" in lifecycle
     print(None)
@@ -521,14 +521,14 @@ def test_schema_binding_default_matches_installer_default():
     ).read_text(encoding="utf-8")
 
     assert '<key name="tile-focused-application-windows"' in schema
-    assert "<default>['&lt;Super&gt;t']</default>" in schema
+    assert "<default>['&lt;Super&gt;t', '&lt;Control&gt;&lt;Super&gt;t']</default>" in schema
     assert '<key name="tile-all-windows"' in schema
-    assert "<default>['&lt;Control&gt;&lt;Shift&gt;t']</default>" in schema
+    assert "<default>['&lt;Super&gt;&lt;Shift&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Shift&gt;t']</default>" in schema
 
     # The installer, not the schema, still performs every write of the key.
     setup = (ROOT / "lib" / "tiling_setup.sh").read_text(encoding="utf-8")
     assert 'AWT_BINDING="${AWT_BINDING:-<Super>t}"' in setup
-    assert 'AWT_ALL_BINDING="${AWT_ALL_BINDING:-<Control><Shift>t}"' in setup
+    assert 'AWT_ALL_BINDING="${AWT_ALL_BINDING:-<Super><Shift>t}"' in setup
 
 
 def test_schema_exposes_customizable_keys():
@@ -548,7 +548,7 @@ def test_all_window_binding_is_applied_with_the_existing_binding_component():
     setup = (ROOT / "lib" / "tiling_setup.sh").read_text(encoding="utf-8")
 
     assert 'ALL_BINDING_KEY="tile-all-windows"' in setup
-    assert 'awt_set_strv "$ALL_BINDING_KEY" "$AWT_ALL_BINDING"' in setup
+    assert 'awt_set_tiling_accelerators "$ALL_BINDING_KEY" "$AWT_ALL_BINDING"' in setup
     assert 'awt_reset "$ALL_BINDING_KEY"' in setup
     assert "AWT_ALL_BINDING" in setup
 
@@ -988,11 +988,11 @@ global.display = { focus_window: anchor };
 global.workspace_manager = { get_active_workspace: () => workspace };
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
-handlers.get("tile-focused-application-windows")();
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 64 });
 const first = [anchor.frame, peer.frame];
 const firstCalls = calls.slice();
 calls.length = 0;
-handlers.get("tile-focused-application-windows")();
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 64 });
 extension.disable();
 console.log(JSON.stringify({
   first,
