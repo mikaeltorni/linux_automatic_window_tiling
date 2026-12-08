@@ -10,13 +10,28 @@ import Shell from 'gi://Shell';
 import { isPositive } from './layout.js';
 
 /**
+ * Determine whether ACC has reserved this terminal for taskbar recovery.
+ * Parameters: win - potential Meta.Window.
+ * Returns: whether tiling must leave this window hidden.
+ */
+function isHiddenAccWindow(win) {
+  print(`isHiddenAccWindow parameters win=${win}`);
+  // The taskbar owns visibility once it has matched the restored session.
+  // Kitty's instance name protects the window before the taskbar discovers it.
+  const result = win?._accTaskbarHidden ??
+    Boolean(win?.get_wm_class_instance?.()?.startsWith('acc-hidden-startup:'));
+  print(result);
+  return result;
+}
+
+/**
  * Accept an anchor with a monitor and, when requested, an application identity.
  * Parameters: win - possible anchor; applicationId - required identity, or undefined for all apps.
  * Returns: whether this window can identify the requested tiling scope.
  */
 export function isTileAnchor(win, applicationId = undefined) {
   print(`isTileAnchor parameters win=${win} applicationId=${applicationId}`);
-  const result = Boolean(win) && typeof win.get_monitor === 'function'
+  const result = Boolean(win) && !isHiddenAccWindow(win) && typeof win.get_monitor === 'function'
     && (applicationId === undefined || Boolean(applicationId));
   print(result);
   return result;
@@ -223,7 +238,7 @@ export function getTileGroupKey(applicationId) {
  */
 export function isTileCandidate(win, workspace, monitorIndex, applicationId = null, includeMinimized = false) {
   print(`isTileCandidate parameters win=${win} workspace=${workspace} monitorIndex=${monitorIndex} applicationId=${applicationId} includeMinimized=${includeMinimized}`);
-  if ((!includeMinimized && win?.minimized) || !canTileWindow(win)) {
+  if (isHiddenAccWindow(win) || (!includeMinimized && win?.minimized) || !canTileWindow(win)) {
     print(false);
     return false;
   }

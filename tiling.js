@@ -127,7 +127,7 @@ export class WindowTiler {
           /^0x[0-9a-f]+$/i.test(win.get_description()) && Number(win.get_description()) === xid);
       const applicationId = anchor ? getWindowApplicationId(anchor) : null;
       const workspace = anchor?.get_workspace();
-      if (!isApplicationWorkspace(workspace, applicationId)) {
+      if (!isTileAnchor(anchor) || !isApplicationWorkspace(workspace, applicationId)) {
         console.warn(LOG_PREFIX + ':', `window unavailable for background tiling: ${windowId}`);
         continue;
       }
