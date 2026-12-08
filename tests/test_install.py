@@ -170,10 +170,12 @@ def test_background_batch_groups_actual_workspaces_and_monitors_once():
     print("parameters=none")
     result = run_extension("const Extension = class {};", """
 const windows = [
-  [10, 0, 0], [11, 0, 0], [12, 0, 1], [13, 1, 0],
+  [10, 0, 0], [11, 0, 0], [12, 0, 1], [13, 1, 0], [14, 0, 0], [15, 1, 1],
 ].map(([id, workspace, monitor]) => ({
   get_description: () => `0x${id.toString(16)}`,
   get_wm_class: () => 'kitty',
+  get_wm_class_instance: () => id >= 13 ? 'acc-hidden-startup:session-a' : 'kitty',
+  _accTaskbarHidden: id === 13 ? false : id === 14 ? true : undefined,
   get_workspace: () => ({ index: () => workspace }),
   get_monitor: () => monitor,
 }));
@@ -181,7 +183,7 @@ global.get_window_actors = () => windows.map(win => ({ get_meta_window: () => wi
 const tiled = [];
 const tiler = new WindowTiler(null);
 tiler.tileWindowsOnMonitor = (_mode, anchor) => tiled.push(Number(anchor.get_description()));
-tiler.tileWindowGroups(['10', '0xb', '12', '13']);
+tiler.tileWindowGroups(['10', '0xb', '12', '13', '14', '15']);
 console.log(JSON.stringify(tiled));
 """)
     assert result == [11, 12, 13]

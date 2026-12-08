@@ -52,9 +52,13 @@ for (const [shortcut, key, mask, noFocus = false] of [
     ['other visible', 'editor', false, 0],
     ['other minimized', 'editor', true, 0],
     ['other monitor', 'terminal', true, 1],
+    ['taskbar hidden', 'terminal', true, 0],
+    ['login hidden', 'terminal', true, 0],
   ].map(([label, app, minimized, monitor], index) => {
     const win = {
       label, minimized: minimized || noFocus,
+      _accTaskbarHidden: label === 'taskbar hidden' ? true : undefined,
+      get_wm_class_instance: () => label === 'login hidden' ? 'acc-hidden-startup:session-a' : app,
       get_frame_rect: () => ({ x: 40, y: 40, width: 150, height: 150 }),
       get_gtk_application_id: () => app,
       get_stable_sequence: () => index,
@@ -80,27 +84,27 @@ process.stdout.write(JSON.stringify(results));
         "Super+T": {
             "moved": ["anchor", "same visible"],
             "restored": [],
-            "minimized": ["same minimized", "other minimized", "other monitor"],
+            "minimized": ["same minimized", "other minimized", "other monitor", "taskbar hidden", "login hidden"],
         },
         "Super+Ctrl+T": {
             "moved": ["anchor", "same visible", "same minimized"],
             "restored": ["same minimized"],
-            "minimized": ["other minimized", "other monitor"],
+            "minimized": ["other minimized", "other monitor", "taskbar hidden", "login hidden"],
         },
         "Super+Shift+T": {
             "moved": ["anchor", "same visible", "other visible"],
             "restored": [],
-            "minimized": ["same minimized", "other minimized", "other monitor"],
+            "minimized": ["same minimized", "other minimized", "other monitor", "taskbar hidden", "login hidden"],
         },
         "Super+Ctrl+Shift+T": {
             "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
             "restored": ["same minimized", "other minimized"],
-            "minimized": ["other monitor"],
+            "minimized": ["other monitor", "taskbar hidden", "login hidden"],
         },
         "Super+Ctrl+Shift+T without focus": {
             "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
             "restored": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
-            "minimized": ["other monitor"],
+            "minimized": ["other monitor", "taskbar hidden", "login hidden"],
         },
     }
     print(None)
