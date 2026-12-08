@@ -174,6 +174,10 @@ shortcut. A shortcut that already includes Ctrl is registered once and always
 includes minimized windows. To update shortcuts saved by an earlier release,
 apply the `keybinding` component with your preferred base accelerators.
 
+Terminals hidden through the ACC taskbar stay outside the grid for both
+keyboard shortcuts and background D-Bus calls. Ctrl-click a hidden task in
+its workspace recovery menu to show its terminal and make it eligible again.
+
 `AWT_APP_WIDTHS` is a comma- or space-separated list of `name:width` entries.
 A `portrait-minimum-tile-height` of `0` (the default) keeps portrait monitors in a
 single, full-height column (pure vertical stacking, top to bottom). Set a positive
