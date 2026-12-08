@@ -14,10 +14,17 @@ By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across app
 
 ## Quick start
 
-From this checkout, list the available components, then install the extension:
+Clone the repository and list its installer components:
 
 ```bash
+git clone https://github.com/mikaeltorni/linux_automatic_window_tiling.git
+cd linux_automatic_window_tiling
 bash install.sh --list-components
+```
+
+Install the extension from the target user's GNOME session:
+
+```bash
 bash install.sh --standalone
 ```
 
