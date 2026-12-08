@@ -9,6 +9,8 @@
 #
 # Functions:
 #   run_as_target            - run a command in the target user's session.
+#   due_write_disable_user_extensions - write disable-user-extensions=false unless
+#                              DISABLE_USER_EXTENSIONS=off (invalid rejected).
 #   gsettings_array          - render one value as a gsettings string-array literal.
 #   awt_set_strv             - write a string-array key on the bundled schema.
 #   awt_install_core         - deploy, compile, and enable the extension (always).
@@ -57,6 +59,32 @@ run_as_target() {
   fi
 }
 
+# due_write_disable_user_extensions — write
+# `gsettings set org.gnome.shell disable-user-extensions false` for the target
+# user, honoring the DISABLE_USER_EXTENSIONS installer env option: on (the
+# default when unset) performs the write; off skips the write with a log line;
+# any other value is rejected and nothing is written.
+# Arguments: none.
+# Returns: 0 when the write ran or was skipped; 2 when DISABLE_USER_EXTENSIONS
+#   has an invalid value; otherwise the gsettings exit status.
+due_write_disable_user_extensions() {
+  local requested_state="${DISABLE_USER_EXTENSIONS:-on}"
+  case "$requested_state" in
+    on)
+      run_as_target gsettings set org.gnome.shell disable-user-extensions false
+      ;;
+    off)
+      installer_log "DISABLE_USER_EXTENSIONS=off: skipping org.gnome.shell disable-user-extensions=false write"
+      return 0
+      ;;
+    *)
+      installer_log "invalid DISABLE_USER_EXTENSIONS value '$requested_state' (expected on or off); nothing written"
+      printf 'due_write_disable_user_extensions: invalid DISABLE_USER_EXTENSIONS value %s (expected on or off)\n' "$requested_state" >&2
+      return 2
+      ;;
+  esac
+}
+
 # Render a single value as a gsettings string-array literal, escaping
 # backslashes and single quotes so the result is safe to pass to `gsettings set`.
 # Arguments: $@ - raw values to include in the array.
@@ -100,10 +128,11 @@ awt_require_install_tools() {
 }
 
 # Deploy, compile and enable core only after prerequisites and enabled-list preparation succeed.
-# Parameters: none. Returns: 0 on success; 1 when preparation or installation fails.
+# Parameters: none. Returns: 0 on success; 1 when preparation or installation fails;
+#   2 when DISABLE_USER_EXTENSIONS has an invalid value.
 awt_install_core() {
   printf 'awt_install_core parameters=none\n' >&2
-  local enabled enabled_with_extension
+  local enabled enabled_with_extension rc
   awt_require_install_tools || { printf 'awt_install_core return=1\n' >&2; return 1; }
   enabled="$(run_as_target gsettings get org.gnome.shell enabled-extensions)" || {
     printf 'awt_install_core return=1\n' >&2; return 1;
@@ -136,8 +165,9 @@ awt_install_core() {
   fi
 
   installer_log "ensuring user extensions stay enabled"
-  run_as_target gsettings set org.gnome.shell disable-user-extensions false || {
-    printf 'awt_install_core return=1\n' >&2; return 1;
+  due_write_disable_user_extensions || {
+    rc=$?
+    printf 'awt_install_core return=%s\n' "$rc" >&2; return "$rc";
   }
 
   installer_log "adding $EXTENSION_ID to enabled extensions"
