@@ -16,3 +16,4 @@ dist/
 .installer-support/.log/
 .installer-support/target/
 .installer-support/dist/
+/tmp/
