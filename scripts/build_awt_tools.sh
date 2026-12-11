@@ -99,14 +99,21 @@ ensure_cargo_on_path() {
   command -v cargo >/dev/null 2>&1
 }
 
+# Build and copy the executable from Cargo's configured output directory.
+# Parameters: none; CARGO_TARGET_DIR overrides the default target directory.
+# Returns: build or copy exit status.
 build_with_cargo() {
+  printf 'parameters=none\n' >&2
   log "Building with local cargo…"
   (
     cd "$REPO_ROOT"
-    cargo build --release --locked --bin awt-tools
+    local status=0
+    cargo build --release --locked --bin awt-tools &&
+      mkdir -p "$DIST_DIR" &&
+      install -m 0755 "${CARGO_TARGET_DIR:-target}/release/awt-tools" "$DIST_BIN" || status=$?
+    printf '%s\n' "$status" >&2
+    return "$status"
   )
-  mkdir -p "$DIST_DIR"
-  install -m 0755 "$TARGET_BIN" "$DIST_BIN"
 }
 
 container_engine() {
