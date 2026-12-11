@@ -253,6 +253,8 @@ glib-compile-schemas --strict schemas
 
 The compiled `schemas/gschemas.compiled` file is generated and ignored.
 
+Local Cargo builds honor `CARGO_TARGET_DIR` when locating the built executable.
+
 The installer helper has no external Cargo dependencies. Build it independently
 with `bash scripts/build_awt_tools.sh`; `--print` prints the resulting binary
 path, and `--help` prints build usage. Its public CLI appends one value to
