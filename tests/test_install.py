@@ -126,7 +126,8 @@ def test_extension_filters_by_application_workspace_and_monitor():
     layout = (ROOT / "layout.js").read_text()
     windows = WINDOW_MODULE.read_text()
     assert "new WindowTiler(this._settings)" in lifecycle
-    assert "this._tiler.tileAllWindows(includesMinimizedWindows(binding))" in lifecycle
+    assert "this._tiler.tileAllWindows(includesMinimizedWindows(binding), !usesLegacyOrder(binding))" in lifecycle
+    assert "this._tiler.tileFocusedApplicationWindows(includesMinimizedWindows(binding), !usesLegacyOrder(binding))" in lifecycle
     assert "tile-all-windows" in lifecycle
     assert "Main.wm.removeKeybinding(ALL_TILE_KEY)" in lifecycle
     for call in ("getWindowApplicationId", "getTileGroupKey", "placeWindowInTile(win, tile)",
@@ -155,7 +156,7 @@ def test_background_group_tiling_uses_anchor_workspace_without_focus_change():
     assert 'name="TileWindowGroup"' in lifecycle
     assert 'name="TileWindowGroups"' in lifecycle
     for call in ("workspace.index()", "anchor.get_monitor()", "anchors.set(key, [anchor, applicationId])",
-                 "anchorWindow.get_workspace()", "background ? null : detectTiledOrder", "if (!background && anchor)"):
+                 "anchorWindow.get_workspace()", "background || sortByWindowId ? null : detectTiledOrder", "if (!background && anchor)"):
         assert call in source, call
     assert "this._dbusObject.unexport()" in lifecycle
     print(None)
@@ -523,9 +524,9 @@ def test_schema_binding_default_matches_installer_default():
     ).read_text(encoding="utf-8")
 
     assert '<key name="tile-focused-application-windows"' in schema
-    assert "<default>['&lt;Super&gt;t', '&lt;Control&gt;&lt;Super&gt;t']</default>" in schema
+    assert "<default>['&lt;Super&gt;t', '&lt;Control&gt;&lt;Super&gt;t', '&lt;Super&gt;&lt;Alt&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Alt&gt;t']</default>" in schema
     assert '<key name="tile-all-windows"' in schema
-    assert "<default>['&lt;Super&gt;&lt;Shift&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Shift&gt;t']</default>" in schema
+    assert "<default>['&lt;Super&gt;&lt;Shift&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Shift&gt;t', '&lt;Super&gt;&lt;Shift&gt;&lt;Alt&gt;t', '&lt;Control&gt;&lt;Super&gt;&lt;Shift&gt;&lt;Alt&gt;t']</default>" in schema
 
     # The installer, not the schema, still performs every write of the key.
     setup = (ROOT / "lib" / "tiling_setup.sh").read_text(encoding="utf-8")
@@ -915,15 +916,18 @@ def test_extension_cycles_order_when_windows_are_already_tiled():
 
 
 @pytest.mark.parametrize("anchor_maximized,peer_maximized", [(3, 0), (0, 3), (3, 3), (1, 2), (0, 0)])
+@pytest.mark.parametrize("mask,legacy", [(64, False), (72, True)])
 def test_super_t_tiles_maximized_windows_and_preserves_selection_and_cycling(
-    anchor_maximized, peer_maximized,
+    anchor_maximized, peer_maximized, mask, legacy,
 ):
     """Invoke the hotkey handler with realistic state-dependent resize checks.
 
-    Parameters: anchor_maximized - focused window maximize flags; peer_maximized - matching peer flags.
+    Parameters: anchor_maximized - focused window maximize flags; peer_maximized - matching peer flags;
+    mask - modifier mask of the matched accelerator (64 plain sort, 72 Alt legacy); legacy - whether
+    the focused window is anchored first and the second press rotates.
     Returns: None.
     """
-    print(f"anchor_maximized={anchor_maximized}, peer_maximized={peer_maximized}")
+    print(f"anchor_maximized={anchor_maximized}, peer_maximized={peer_maximized}, mask={mask}, legacy={legacy}")
     result = run_extension("const Extension = class {};", """
 const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
 const Shell = { ActionMode: { NORMAL: 1 }, WindowTracker: { get_default: () => ({ get_window_app: () => null }) } };
@@ -990,11 +994,11 @@ global.display = { focus_window: anchor };
 global.workspace_manager = { get_active_workspace: () => workspace };
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
-handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 64 });
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => MASK });
 const first = [anchor.frame, peer.frame];
 const firstCalls = calls.slice();
 calls.length = 0;
-handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 64 });
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => MASK });
 extension.disable();
 console.log(JSON.stringify({
   first,
@@ -1004,13 +1008,20 @@ console.log(JSON.stringify({
   states: [anchor.maximized, peer.maximized],
   excludedStates: excluded.map(win => win.maximized),
 }));
-""".replace("ANCHOR_MAXIMIZED", str(anchor_maximized)).replace("PEER_MAXIMIZED", str(peer_maximized)),
+""".replace("ANCHOR_MAXIMIZED", str(anchor_maximized)).replace("PEER_MAXIMIZED", str(peer_maximized)).replace("MASK", str(mask)),
     )
     left = {"x": 0, "y": 24, "width": 1000, "height": 1000}
     right = {"x": 1000, "y": 24, "width": 1000, "height": 1000}
-    assert result["first"] == [left, right]
+    if legacy:
+        # Alt combos anchor the focused window (ID 2) in the first cell, then rotate.
+        assert result["first"] == [left, right]
+        placement = [(2, anchor_maximized), (1, peer_maximized)]
+    else:
+        # Plain combos always sort by window ID: peer (ID 1) takes the first cell.
+        assert result["first"] == [right, left]
+        placement = [(1, peer_maximized), (2, anchor_maximized)]
     expected_calls = []
-    for window_id, flags in [(2, anchor_maximized), (1, peer_maximized)]:
+    for window_id, flags in placement:
         if flags:
             expected_calls.append(["unmaximize", window_id, flags])
         expected_calls.append(["tile", window_id])

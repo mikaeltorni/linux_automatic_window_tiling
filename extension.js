@@ -36,6 +36,22 @@ function includesMinimizedWindows(binding) {
   return result;
 }
 
+/**
+ * Read the Alt opt-in from the accelerator Mutter matched.
+ *
+ * Alt is the one modifier the live keymap leaves free with Super+T, so its
+ * combos keep the legacy focus-anchored cycling order while the plain
+ * combos always sort windows by their ID.
+ * Parameters: binding - triggered Meta.KeyBinding.
+ * Returns: whether the matched shortcut includes Alt (Mod1).
+ */
+function usesLegacyOrder(binding) {
+  print(`usesLegacyOrder parameters binding=${binding}`);
+  const result = Boolean(binding.get_mask() & Clutter.ModifierType.MOD1_MASK);
+  print(result);
+  return result;
+}
+
 /** Own the GNOME resources associated with one enabled extension instance. */
 export default class AutomaticWindowTilingExtension extends Extension {
   /**
@@ -49,10 +65,10 @@ export default class AutomaticWindowTilingExtension extends Extension {
     this._tiler = new WindowTiler(this._settings);
     Main.wm.addKeybinding(TILE_KEY, this._settings, Meta.KeyBindingFlags.NONE,
       Shell.ActionMode.NORMAL, (_display, _window, binding) =>
-        this._tiler.tileFocusedApplicationWindows(includesMinimizedWindows(binding)));
+        this._tiler.tileFocusedApplicationWindows(includesMinimizedWindows(binding), !usesLegacyOrder(binding)));
     Main.wm.addKeybinding(ALL_TILE_KEY, this._settings, Meta.KeyBindingFlags.NONE,
       Shell.ActionMode.NORMAL, (_display, _window, binding) =>
-        this._tiler.tileAllWindows(includesMinimizedWindows(binding)));
+        this._tiler.tileAllWindows(includesMinimizedWindows(binding), !usesLegacyOrder(binding)));
     this._dbusObject = Gio.DBusExportedObject.wrapJSObject(DBUS_INTERFACE_XML, {
       TileWindowGroup: windowId => this._tiler.tileWindowGroup(windowId),
       TileWindowGroups: windowIds => this._tiler.tileWindowGroups(windowIds),
@@ -61,7 +77,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
     this._dbusOwnerId = Gio.bus_own_name_on_connection(
       Gio.DBus.session, DBUS_BUS_NAME, Gio.BusNameOwnerFlags.NONE, null, null,
     );
-    console.log(`${LOG_PREFIX}: enabled; focused-application and all-window tiling keybindings registered`);
+    console.log(`${LOG_PREFIX}: enabled; focused-application and all-window tiling keybindings registered (Alt selects the legacy cycling order)`);
     print(undefined);
   }
 

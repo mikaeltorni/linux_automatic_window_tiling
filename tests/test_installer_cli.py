@@ -125,6 +125,48 @@ component_main() {
     return result
 
 
+
+def expected_accelerators(binding: str) -> list[str]:
+    """Render the installer's registered variants of one base accelerator.
+
+    Mirrors awt_set_tiling_accelerators: base, Ctrl, Alt (before the final key)
+    and Ctrl+Alt variants.
+
+    Parameters: binding - base accelerator string.
+    Returns: the ordered accelerator list written to the GSettings key.
+    """
+    print(f"binding={binding}")
+    lower = binding.lower()
+    has_ctrl = any(m in lower for m in ("<control>", "<ctrl>", "<primary>"))
+    has_alt = any(m in lower for m in ("<alt>", "<mod1>"))
+    variants = [binding]
+    if not has_ctrl:
+        variants.append(f"<Control>{binding}")
+    if not has_alt:
+        if ">" in binding:
+            prefix, key_token = binding.rsplit(">", 1)
+            prefix += ">"
+        else:
+            prefix, key_token = "", binding
+        alt = f"{prefix}<Alt>{key_token}"
+        variants.append(alt)
+        if not has_ctrl:
+            variants.append(f"<Control>{alt}")
+    print(variants)
+    return variants
+
+
+def expected_strv(binding: str) -> str:
+    """Render the expected GVariant string-array literal for one binding.
+
+    Parameters: binding - base accelerator string.
+    Returns: the `['...', ...]` literal as captured in the installer effects log.
+    """
+    print(f"binding={binding}")
+    result = "[" + ", ".join(f"'{item}'" for item in expected_accelerators(binding)) + "]"
+    print(result)
+    return result
+
 def run_installer(sandbox, arguments):
     """Invoke the actual public installer in its isolated environment.
 
@@ -256,8 +298,8 @@ def test_clean_install_and_reinstall_deploy_complete_runtime(installer_environme
         for source in checkout.glob("*.js"):
             assert (target / source.name).read_bytes() == source.read_bytes(), source.name
     calls = effects.read_text()
-    assert "tile-focused-application-windows\t['<Super>y', '<Control><Super>y']" in calls, calls
-    assert "tile-all-windows\t['<Super><Shift>y', '<Control><Super><Shift>y']" in calls, calls
+    assert f"tile-focused-application-windows\t{expected_strv('<Super>y')}" in calls, calls
+    assert f"tile-all-windows\t{expected_strv('<Super><Shift>y')}" in calls, calls
     print(None)
 
 
@@ -290,8 +332,8 @@ def test_standalone_install_needs_no_framework_or_git_access(installer_environme
     assert "application-preferred-widths" in calls and "portrait-minimum-tile-height" in calls
     binding = "<Super>y" if len(arguments) > 1 else "<Super>t"
     all_binding = binding.replace("<Super>", "<Super><Shift>")
-    assert f"tile-focused-application-windows\t['{binding}', '<Control>{binding}']" in calls, calls
-    assert f"tile-all-windows\t['{all_binding}', '<Control>{all_binding}']" in calls, calls
+    assert f"tile-focused-application-windows\t{expected_strv(binding)}" in calls, calls
+    assert f"tile-all-windows\t{expected_strv(all_binding)}" in calls, calls
     assert "Installed automatic-window-tiling@local." in result.stdout
     print(None)
 

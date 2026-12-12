@@ -1,10 +1,10 @@
-"""Check which windows the four GNOME tiling accelerators restore and move."""
+"""Check which windows the eight GNOME tiling accelerators restore and move."""
 
 from js_runtime import run_extension
 
 
 def test_ctrl_and_shift_independently_control_tiling_scope():
-    """Verify all four public hotkeys with same-app and other-app windows.
+    """Verify all eight public hotkeys (plain and Alt legacy combos) with same-app and other-app windows.
 
     Parameters: none.
     Returns: None.
@@ -39,8 +39,12 @@ const results = {};
 for (const [shortcut, key, mask, noFocus = false] of [
   ['Super+T', 'tile-focused-application-windows', 64],
   ['Super+Ctrl+T', 'tile-focused-application-windows', 68],
+  ['Super+Alt+T', 'tile-focused-application-windows', 72],
+  ['Super+Ctrl+Alt+T', 'tile-focused-application-windows', 76],
   ['Super+Shift+T', 'tile-all-windows', 65],
   ['Super+Ctrl+Shift+T', 'tile-all-windows', 69],
+  ['Super+Shift+Alt+T', 'tile-all-windows', 73],
+  ['Super+Ctrl+Shift+Alt+T', 'tile-all-windows', 77],
   ['Super+Ctrl+Shift+T without focus', 'tile-all-windows', 69, true],
 ]) {
   const moved = [];
@@ -91,12 +95,32 @@ process.stdout.write(JSON.stringify(results));
             "restored": ["same minimized"],
             "minimized": ["other minimized", "other monitor", "taskbar hidden", "login hidden"],
         },
+        "Super+Alt+T": {
+            "moved": ["anchor", "same visible"],
+            "restored": [],
+            "minimized": ["same minimized", "other minimized", "other monitor", "taskbar hidden", "login hidden"],
+        },
+        "Super+Ctrl+Alt+T": {
+            "moved": ["anchor", "same visible", "same minimized"],
+            "restored": ["same minimized"],
+            "minimized": ["other minimized", "other monitor", "taskbar hidden", "login hidden"],
+        },
         "Super+Shift+T": {
             "moved": ["anchor", "same visible", "other visible"],
             "restored": [],
             "minimized": ["same minimized", "other minimized", "other monitor", "taskbar hidden", "login hidden"],
         },
         "Super+Ctrl+Shift+T": {
+            "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
+            "restored": ["same minimized", "other minimized"],
+            "minimized": ["other monitor", "taskbar hidden", "login hidden"],
+        },
+        "Super+Shift+Alt+T": {
+            "moved": ["anchor", "same visible", "other visible"],
+            "restored": [],
+            "minimized": ["same minimized", "other minimized", "other monitor", "taskbar hidden", "login hidden"],
+        },
+        "Super+Ctrl+Shift+Alt+T": {
             "moved": ["anchor", "same visible", "same minimized", "other visible", "other minimized"],
             "restored": ["same minimized", "other minimized"],
             "minimized": ["other monitor", "taskbar hidden", "login hidden"],

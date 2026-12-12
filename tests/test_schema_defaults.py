@@ -62,15 +62,50 @@ def parse_script_defaults() -> dict[str, str]:
     return found
 
 
+def accelerator_variants(value: str) -> list[str]:
+    """Render every accelerator the installer registers for one base binding.
+
+    Mirrors awt_set_tiling_accelerators in lib/tiling_setup.sh: the base
+    accelerator, its Ctrl variant, its Alt variant (Alt inserted before the
+    final key) and its Ctrl+Alt variant; modifiers already present are not
+    duplicated, and empty/disabled bindings register no variants.
+
+    Parameters: value - base accelerator string.
+    Returns: the ordered accelerator list written to the GSettings key.
+    """
+    print(f"value={value}")
+    if value in ("", "disabled"):
+        print([])
+        return []
+    lower = value.lower()
+    has_ctrl = any(m in lower for m in ("<control>", "<ctrl>", "<primary>"))
+    has_alt = any(m in lower for m in ("<alt>", "<mod1>"))
+    variants = [value]
+    if not has_ctrl:
+        variants.append(f"<Control>{value}")
+    if not has_alt:
+        if ">" in value:
+            prefix, key_token = value.rsplit(">", 1)
+            prefix = prefix + ">"
+        else:
+            prefix, key_token = "", value
+        alt = f"{prefix}<Alt>{key_token}"
+        variants.append(alt)
+        if not has_ctrl:
+            variants.append(f"<Control>{alt}")
+    print(variants)
+    return variants
+
+
 def as_schema_literal(value: str, key_type: str, paired_binding: bool) -> str:
     """Render an installer default in the schema's GVariant format.
 
-    Parameters: value - installer default; key_type - GVariant type; paired_binding - expect a Ctrl variant.
+    Parameters: value - installer default; key_type - GVariant type; paired_binding - expect Ctrl/Alt variants.
     Returns: the expected schema literal.
     """
     print(f"value={value}, key_type={key_type}, paired_binding={paired_binding}")
     if paired_binding:
-        result = f"['{value}', '<Control>{value}']"
+        result = "[" + ", ".join(f"'{item}'" for item in accelerator_variants(value)) + "]"
     elif key_type == "as":
         items = [item for item in value.split(",") if item]
         result = "[" + ", ".join(f"'{item}'" for item in items) + "]"
