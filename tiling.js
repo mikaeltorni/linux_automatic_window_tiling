@@ -23,11 +23,13 @@ export class WindowTiler {
    * Place the selected application or all windows, cycling a feasible layout and restoring a rejected one.
    * Parameters: this - controller instance; mode - log label; anchorWindow - focused or background window, or null for all apps without focus;
    *   applicationId - selected identity or null; background - preserve focus and suppress cycling;
-   *   includeMinimized - opt in to restoring and tiling minimized windows.
+   *   includeMinimized - opt in to restoring and tiling minimized windows;
+   *   sortByWindowId - always place windows in stable-sequence (window ID) order, top-left to
+   *   top-right, skipping the focus-first reorder and the repeat-press rotation.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background) {
-    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized}`);
+  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = false) {
+    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId}`);
     const anchor = isTileAnchor(anchorWindow) ? anchorWindow : null;
     if (!anchor && (background || applicationId !== null)) {
       console.log(LOG_PREFIX + ':', `no tileable focused window; ignoring ${mode} tiling request`);
@@ -47,7 +49,7 @@ export class WindowTiler {
         .sort((left, right) => left.get_stable_sequence() - right.get_stable_sequence());
 
       const focusedIndex = windows.indexOf(anchor);
-      if (focusedIndex > 0) {
+      if (!sortByWindowId && focusedIndex > 0) {
         windows.splice(focusedIndex, 1);
         windows.unshift(anchor);
       }
@@ -62,7 +64,7 @@ export class WindowTiler {
         : null;
       const tileGroup = applicationId ? getTileGroupKey(applicationId) : 'all-applications';
       console.log(LOG_PREFIX + ':',
-        `mode=${mode} applicationId=${applicationId ?? 'all'} tileGroup=${tileGroup} preferredWidth=${preferredWidth} windows=${windows.length} workArea=${workArea.width}x${workArea.height}`,
+        `mode=${mode} applicationId=${applicationId ?? 'all'} tileGroup=${tileGroup} preferredWidth=${preferredWidth} sortByWindowId=${sortByWindowId} windows=${windows.length} workArea=${workArea.width}x${workArea.height}`,
       );
       let grid = chooseGrid(windows.length, workArea, preferredWidth, portraitMinimumTileHeight);
       const states = windows.map(win => captureWindowState(win));
@@ -72,7 +74,7 @@ export class WindowTiler {
       while (!attemptedGrids.has(`${grid.rows}:${grid.columns}`)) {
         attemptedGrids.add(`${grid.rows}:${grid.columns}`);
         const { rows, columns } = grid;
-        const tiledOrder = background ? null : detectTiledOrder(frames, rows, columns, workArea);
+        const tiledOrder = background || sortByWindowId ? null : detectTiledOrder(frames, rows, columns, workArea);
         const ordered = tiledOrder
           ? cycleTiledOrder(tiledOrder).map(windowIndex => windows[windowIndex])
           : windows;
@@ -153,22 +155,24 @@ export class WindowTiler {
 
   /**
    * Tile eligible windows from every application on the focused or current monitor.
-   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows.
+   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows;
+   *   sortByWindowId - place windows strictly in window ID order instead of cycling the current layout.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileAllWindows(includeMinimized = false) {
-    print(`tileAllWindows parameters this=${this} includeMinimized=${includeMinimized}`);
-    this.tileWindowsOnMonitor('all applications', getFocusWindow(), null, false, includeMinimized);
+  tileAllWindows(includeMinimized = false, sortByWindowId = false) {
+    print(`tileAllWindows parameters this=${this} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId}`);
+    this.tileWindowsOnMonitor('all applications', getFocusWindow(), null, false, includeMinimized, sortByWindowId);
     print(undefined);
   }
 
   /**
    * Tile the focused application group on its current monitor and workspace.
-   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows.
+   * Parameters: this - controller instance; includeMinimized - restore and tile minimized windows;
+   *   sortByWindowId - place windows strictly in window ID order instead of cycling the current layout.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileFocusedApplicationWindows(includeMinimized = false) {
-    print(`tileFocusedApplicationWindows parameters this=${this} includeMinimized=${includeMinimized}`);
+  tileFocusedApplicationWindows(includeMinimized = false, sortByWindowId = false) {
+    print(`tileFocusedApplicationWindows parameters this=${this} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId}`);
     const focusedWindow = getFocusWindow();
     const applicationId = focusedWindow ? getWindowApplicationId(focusedWindow) : null;
     if (!isTileAnchor(focusedWindow, applicationId)) {
@@ -176,7 +180,7 @@ export class WindowTiler {
       print(undefined);
       return;
     }
-    this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId, false, includeMinimized);
+    this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId, false, includeMinimized, sortByWindowId);
     print(undefined);
   }
 

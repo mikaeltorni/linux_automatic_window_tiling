@@ -211,17 +211,39 @@ awt_install_standalone() {
   return 0
 }
 
-# Write the chosen accelerator and its Ctrl variant for one tiling scope.
+# Write the chosen accelerator, its Ctrl variant and its Alt variant for one tiling scope.
+#
+# The Ctrl variant opts into including minimized windows. The Alt variant is the
+# free-modifier combo (Alt is the one modifier the live keymap leaves free with
+# Super+T); it selects the legacy focus-anchored cycling order, while every
+# plain combo always sorts windows by their ID from top-left to top-right.
 # Parameters: $1 - GSettings key; $2 - configured accelerator.
 # Returns: the GSettings write status.
 awt_set_tiling_accelerators() {
   printf 'awt_set_tiling_accelerators parameters key=%s accelerator=%s\n' "$1" "$2" >&2
   local key="$1" accelerator="$2" result=0
   local -a accelerators=("$accelerator")
-  case "${accelerator,,}" in
-    ''|disabled|*'<control>'*|*'<ctrl>'*|*'<primary>'*) ;;
-    *) accelerators+=("<Control>$accelerator") ;;
+  local lower="${accelerator,,}"
+  local has_ctrl=0 has_alt=0
+  case "$lower" in
+    *'<control>'*|*'<ctrl>'*|*'<primary>'*) has_ctrl=1 ;;
   esac
+  case "$lower" in
+    *'<alt>'*|*'<mod1>'*) has_alt=1 ;;
+  esac
+  if [[ -n "$accelerator" && "$accelerator" != "disabled" ]]; then
+    [[ "$has_ctrl" -eq 0 ]] && accelerators+=("<Control>$accelerator")
+    if [[ "$has_alt" -eq 0 ]]; then
+      local prefix="" key_token="$accelerator"
+      if [[ "$accelerator" == *">"* ]]; then
+        prefix="${accelerator%>*}>"
+        key_token="${accelerator##*>}"
+      fi
+      local alt_accelerator="${prefix}<Alt>${key_token}"
+      accelerators+=("$alt_accelerator")
+      [[ "$has_ctrl" -eq 0 ]] && accelerators+=("<Control>$alt_accelerator")
+    fi
+  fi
   awt_set_strv "$key" "${accelerators[@]}" || result=$?
   printf 'awt_set_tiling_accelerators return=%s\n' "$result" >&2
   return "$result"

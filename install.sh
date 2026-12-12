@@ -20,6 +20,10 @@
 #   bash install.sh --select keybinding      # only the listed components
 #   bash install.sh --list-components        # machine-readable component list
 #   sudo bash install.sh '<Super>t'          # also supported (clean-install chain)
+#
+# Each configured accelerator is registered together with its Ctrl variant
+# (include minimized windows) and its Alt variant (legacy focus-anchored cycling
+# order); the plain combo always sorts windows by their ID, top-left first.
 set -euo pipefail
 
 EXTENSION_ID="automatic-window-tiling@local"

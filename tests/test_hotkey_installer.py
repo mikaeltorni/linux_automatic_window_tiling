@@ -239,8 +239,8 @@ def test_one_scripted_accelerator_leaves_the_other_capture_available() -> None:
     assert result.returncode == 0, result.stderr
     assert "capture:TILING_HOTKEY\n" in result.stderr
     assert "capture:TILING_ALL_HOTKEY\n" not in result.stderr
-    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t <Super><Alt>t <Control><Super><Alt>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t <Super><Shift><Alt>t <Control><Super><Shift><Alt>t\n" in result.stdout
     print(None)
 
 
@@ -255,8 +255,8 @@ def test_operation_captures_and_applies_both_accelerators() -> None:
     assert result.returncode == 0, result.stderr
     assert "capture:TILING_HOTKEY\n" in result.stderr
     assert "capture:TILING_ALL_HOTKEY\n" in result.stderr
-    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t <Super><Alt>t <Control><Super><Alt>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t <Super><Shift><Alt>t <Control><Super><Shift><Alt>t\n" in result.stdout
     print(None)
 
 
@@ -272,6 +272,6 @@ def test_explicit_environment_values_bypass_interactive_capture() -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "capture:" not in result.stderr
-    assert "tile-focused-application-windows=<Super>t <Control><Super>t\n" in result.stdout
-    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t\n" in result.stdout
+    assert "tile-focused-application-windows=<Super>t <Control><Super>t <Super><Alt>t <Control><Super><Alt>t\n" in result.stdout
+    assert "tile-all-windows=<Super><Shift>t <Control><Super><Shift>t <Super><Shift><Alt>t <Control><Super><Shift><Alt>t\n" in result.stdout
     print(None)

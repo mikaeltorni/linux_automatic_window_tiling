@@ -10,7 +10,7 @@ import pytest
 
 
 GJS_PRINT_SHIM = "const print = (...values) => console.log(...values);\n"
-CLUTTER_STUB = "const Clutter = { ModifierType: { CONTROL_MASK: 4 } };\n"
+CLUTTER_STUB = "const Clutter = { ModifierType: { CONTROL_MASK: 4, MOD1_MASK: 8 } };\n"
 ROOT = Path(__file__).resolve().parents[1]
 IMPORT = re.compile(r"^import[\s\S]*?;\n", re.MULTILINE)
 LOCAL_IMPORT = re.compile(r"^import[\s\S]*?from\s*['\"](\./[^'\"]+)['\"]\s*;", re.MULTILINE)

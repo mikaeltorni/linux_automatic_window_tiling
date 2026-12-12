@@ -8,7 +8,7 @@ This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), 
 
 Linux Automatic Window Tiling is a GNOME Shell extension for shortcut-driven tiling of same-application windows or all eligible windows.
 
-By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. Tiling starts from a shortcut or D-Bus request.
+By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. The plain shortcuts always place windows in window-ID order from top-left to top-right; add Alt (the one modifier the keymap leaves free with Super+T) to keep the legacy focus-anchored cycling instead. Tiling starts from a shortcut or D-Bus request.
 
 [Quick start](#quick-start) · [Features](#features-of-gnome-shell-window-tiling) · [Dependencies](#repository-dependencies) · [Installation](#install-the-gnome-shell-window-tiling-extension) · [Configuration](#configure-gnome-shell-window-tiling) · [Development](#developing-the-gnome-shell-window-tiling-extension) · [Contributing](#contributing) · [Integration](#integrating-gnome-shell-window-tiling) · [FAQ](#gnome-shell-window-tiling-faq) · [License](#license)
 
@@ -30,10 +30,14 @@ bash install.sh --standalone
 
 | Shortcut | Windows tiled |
 | --- | --- |
-| `Super+T` | Non-minimized windows from the focused app |
-| `Super+Ctrl+T` | Windows from the focused app, including minimized windows |
-| `Super+Shift+T` | Non-minimized windows from all eligible apps |
-| `Super+Ctrl+Shift+T` | Windows from all eligible apps, including minimized windows |
+| `Super+T` | Non-minimized windows from the focused app, sorted by window ID |
+| `Super+Ctrl+T` | Windows from the focused app, including minimized windows, sorted by window ID |
+| `Super+Shift+T` | Non-minimized windows from all eligible apps, sorted by window ID |
+| `Super+Ctrl+Shift+T` | Windows from all eligible apps, including minimized windows, sorted by window ID |
+| `Super+Alt+T` | Like `Super+T`, but legacy order: focused window first, rotating on repeat |
+| `Super+Ctrl+Alt+T` | Like `Super+Ctrl+T`, but legacy cycling order |
+| `Super+Shift+Alt+T` | Like `Super+Shift+T`, but legacy cycling order |
+| `Super+Ctrl+Shift+Alt+T` | Like `Super+Ctrl+Shift+T`, but legacy cycling order |
 
 Tiling stays on the active workspace and the focused window's monitor. The
 Shift shortcuts use the current monitor when there is no focused app window.
@@ -76,9 +80,13 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   and windows are requested to fill their complete cells subject to application
   size constraints.
 - GNOME's work area is used, excluding panels and docks.
-- Pressing the accelerator again while the windows already fill the grid rotates
-  them by one cell instead of re-tiling them into the same places, so tapping
-  the combination repeatedly cycles through the possible arrangements.
+- Plain accelerators always sort the selected windows by their window ID
+  (Mutter stable sequence) into the grid row by row, from top-left to
+  top-right, on every press — the layout is deterministic and never rotates.
+- Pressing an Alt accelerator again while the windows already fill the grid
+  rotates them by one cell instead of re-tiling them into the same places,
+  so tapping the combination repeatedly cycles through the possible
+  arrangements. Alt combos also anchor the focused window in the first cell.
 
 ## Install the GNOME Shell Window Tiling Extension
 
@@ -176,9 +184,12 @@ built-in behavior. Components write the following GSettings keys.
 | `portrait_stacking` | `portrait-minimum-tile-height` | `AWT_PORTRAIT_MIN_HEIGHT` | `0` |
 
 `AWT_BINDING` selects the focused-app accelerator and `AWT_ALL_BINDING` selects
-the all-app accelerator. The installer adds the Ctrl variant to each configured
-shortcut. A shortcut that already includes Ctrl is registered once and always
-includes minimized windows. To update shortcuts saved by an earlier release,
+the all-app accelerator. The installer adds the Ctrl variant and the Alt
+variant (Alt inserted before the final key) to each configured shortcut, so
+every registered combo also exists as a legacy-order combo. A shortcut that
+already includes Ctrl or Alt is registered once and keeps its meaning:
+Ctrl always includes minimized windows, Alt always selects the legacy
+focus-anchored cycling order. To update shortcuts saved by an earlier release,
 apply the `keybinding` component with your preferred base accelerators.
 
 Terminals hidden through the ACC taskbar stay outside the grid for both
@@ -206,8 +217,8 @@ at runtime without the installer, point `gsettings` at the installed schemas:
 ```bash
 SCHEMAS="$HOME/.local/share/gnome-shell/extensions/automatic-window-tiling@local/schemas"
 gsettings --schemadir "$SCHEMAS" get  org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows
-gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows "['<Super>t']"
-gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-all-windows "['<Super><Shift>t']"
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows "['<Super>t', '<Control><Super>t', '<Super><Alt>t', '<Control><Super><Alt>t']"
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-all-windows "['<Super><Shift>t', '<Control><Super><Shift>t', '<Super><Shift><Alt>t', '<Control><Super><Shift><Alt>t']"
 gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling application-preferred-widths "['kitty:1300']"
 gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling portrait-minimum-tile-height 0
 gsettings --schemadir "$SCHEMAS" reset org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows

@@ -13,16 +13,22 @@ from js_runtime import run_extension
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_hotkey(binding, count, portrait=False, infeasible=False, modern=False):
+def run_hotkey(binding, count, portrait=False, infeasible=False, modern=False, mask=None, focus_index=0):
     """Run the real lifecycle and hotkey with terminal and oversized X11 clients.
 
     Parameters: binding - public keybinding name; count - number of windows;
     portrait - use a portrait monitor with a configured 900px minimum tile height.
     infeasible - include an oversized client and maximized/fullscreen/minimized states.
     modern - expose only the GNOME 49+ maximization API and start with a maximized window.
+    mask - Clutter modifier mask of the matched accelerator (default 64=Super, 68=Super+Ctrl
+    when infeasible); add 8 (Mod1/Alt) for the legacy cycling combos.
+    focus_index - index of the focused window; the plain combos must ignore it and
+    order strictly by window ID.
     Returns: the original and resulting frames and states after two public hotkey invocations.
     """
-    print(f"binding={binding}, count={count}, portrait={portrait}, infeasible={infeasible}, modern={modern}")
+    print(f"binding={binding}, count={count}, portrait={portrait}, infeasible={infeasible}, modern={modern}, mask={mask}, focus_index={focus_index}")
+    if mask is None:
+        mask = 68 if infeasible else 64
     stubs = r'''
 const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
 const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
@@ -108,16 +114,16 @@ const state = () => windows.map(window => ({
 }));
 const initial = windows.map(window => ({ ...window.frame }));
 const initialStates = state();
-global.display = { focus_window: windows[0] };
+global.display = { focus_window: windows[FOCUS_INDEX] };
 global.workspace_manager = { get_active_workspace: () => workspace };
-'''.replace("WINDOW_COUNT", str(count)).replace("AREA_WIDTH", str(1500 if portrait else 958)).replace("AREA_HEIGHT", str(3840 if portrait else 736)).replace("PORTRAIT_MINIMUM", str(900 if portrait else 0)).replace("INFEASIBLE", str(infeasible).lower()).replace("MODERN_API", str(modern).lower()).replace("FINAL_APP_ID", json.dumps("org.gnome.Nautilus" if binding == "tile-all-windows" else "org.gnome.terminal"))
+'''.replace("WINDOW_COUNT", str(count)).replace("AREA_WIDTH", str(1500 if portrait else 958)).replace("AREA_HEIGHT", str(3840 if portrait else 736)).replace("PORTRAIT_MINIMUM", str(900 if portrait else 0)).replace("INFEASIBLE", str(infeasible).lower()).replace("MODERN_API", str(modern).lower()).replace("FINAL_APP_ID", json.dumps("org.gnome.Nautilus" if binding == "tile-all-windows" else "org.gnome.terminal")).replace("FOCUS_INDEX", str(focus_index))
     invocation = f'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
-handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {68 if infeasible else 64} }});
+handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {mask} }});
 const first = windows.map(window => ({{ ...window.frame }}));
 const firstStates = state();
-handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {68 if infeasible else 64} }});
+handlers.get({json.dumps(binding)})(global.display, null, {{ get_mask: () => {mask} }});
 const second = windows.map(window => ({{ ...window.frame }}));
 const secondStates = state();
 extension.disable();
@@ -130,14 +136,17 @@ process.stdout.write(JSON.stringify({{ initial, initialStates, first, firstState
 
 @pytest.mark.parametrize("binding", ["tile-focused-application-windows", "tile-all-windows"])
 @pytest.mark.parametrize("count", [2, 3])
-def test_hotkeys_place_constrained_terminals_without_overlap_and_cycle(binding, count):
-    """Place both hotkey modes into feasible cells and rotate on a second press.
+@pytest.mark.parametrize("mask,cycles", [(64, False), (72, True)])
+def test_hotkeys_place_constrained_terminals_and_respect_order_mode(binding, count, mask, cycles):
+    """Place both hotkey modes into feasible cells; plain combos re-sort by ID, Alt combos rotate.
 
-    Parameters: binding - public handler selected during enable; count - two or three VM terminals.
+    Parameters: binding - public handler selected during enable; count - two or three VM terminals;
+    mask - modifier mask of the matched accelerator (64 plain, 72 with Alt); cycles - whether the
+    second press rotates the layout (legacy Alt combos) or repeats the ID sort.
     Returns: None.
     """
-    print(f"binding={binding}, count={count}")
-    result = run_hotkey(binding, count)
+    print(f"binding={binding}, count={count}, mask={mask}, cycles={cycles}")
+    result = run_hotkey(binding, count, mask=mask)
     height = 731 if count == 2 else 357
     first = [
         {"x": 66, "y": 32, "width": 474, "height": height},
@@ -146,19 +155,47 @@ def test_hotkeys_place_constrained_terminals_without_overlap_and_cycle(binding, 
     if count == 3:
         first.append({"x": 66, "y": 400, "width": 474, "height": height})
     assert result["first"] == first
-    assert result["second"] == first[-1:] + first[:-1]
+    assert result["second"] == (first[-1:] + first[:-1] if cycles else first)
     print(None)
 
 
 @pytest.mark.parametrize("binding", ["tile-focused-application-windows", "tile-all-windows"])
-def test_hotkeys_preserve_a_feasible_configured_portrait_grid(binding):
-    """Retain the configured portrait row count when client sizes already fit.
+@pytest.mark.parametrize("mask,cycles", [(64, False), (72, True)])
+def test_plain_hotkeys_always_sort_by_window_id_regardless_of_focus(binding, mask, cycles):
+    """Order strictly by stable sequence even when a middle window is focused.
 
-    Parameters: binding - public handler selected during enable.
+    Parameters: binding - public handler selected during enable; mask - modifier mask of the
+    matched accelerator; cycles - whether the second press rotates (legacy Alt combo).
     Returns: None.
     """
-    print(f"binding={binding}")
-    result = run_hotkey(binding, 5, portrait=True)
+    print(f"binding={binding}, mask={mask}, cycles={cycles}")
+    result = run_hotkey(binding, 3, mask=mask, focus_index=2)
+    by_id = [
+        {"x": 66, "y": 32, "width": 474, "height": 357},
+        {"x": 545, "y": 32, "width": 474, "height": 357},
+        {"x": 66, "y": 400, "width": 474, "height": 357},
+    ]
+    if cycles:
+        # Legacy Alt combos anchor the focused window (ID 3) in the first cell.
+        assert result["first"] == [by_id[1], by_id[2], by_id[0]]
+        assert result["second"] == [result["first"][-1]] + result["first"][:-1]
+    else:
+        assert result["first"] == by_id
+        assert result["second"] == by_id
+    print(None)
+
+
+@pytest.mark.parametrize("binding", ["tile-focused-application-windows", "tile-all-windows"])
+@pytest.mark.parametrize("mask,cycles", [(64, False), (72, True)])
+def test_hotkeys_preserve_a_feasible_configured_portrait_grid(binding, mask, cycles):
+    """Retain the configured portrait row count when client sizes already fit.
+
+    Parameters: binding - public handler selected during enable; mask - modifier mask of the
+    matched accelerator; cycles - whether the second press rotates (legacy Alt combo).
+    Returns: None.
+    """
+    print(f"binding={binding}, mask={mask}, cycles={cycles}")
+    result = run_hotkey(binding, 5, portrait=True, mask=mask)
     first = [
         {"x": 66, "y": 32, "width": 744, "height": 951},
         {"x": 816, "y": 32, "width": 744, "height": 951},
@@ -167,7 +204,7 @@ def test_hotkeys_preserve_a_feasible_configured_portrait_grid(binding):
         {"x": 66, "y": 1952, "width": 744, "height": 951},
     ]
     assert result["first"] == first
-    assert result["second"] == first[-1:] + first[:-1]
+    assert result["second"] == (first[-1:] + first[:-1] if cycles else first)
     print(None)
 
 
@@ -195,20 +232,23 @@ def test_infeasible_hotkeys_restore_original_geometry_and_window_states(binding,
 
 
 @pytest.mark.parametrize("binding", ["tile-focused-application-windows", "tile-all-windows"])
-def test_modern_maximized_windows_tile_and_cycle_through_both_hotkeys(binding):
+@pytest.mark.parametrize("mask,cycles", [(64, False), (72, True)])
+def test_modern_maximized_windows_tile_and_respect_order_mode(binding, mask, cycles):
     """Support GNOME 49+ maximization flags without calling removed signatures.
 
-    Parameters: binding - public keybinding selected during the real enable lifecycle.
+    Parameters: binding - public keybinding selected during the real enable lifecycle;
+    mask - modifier mask of the matched accelerator; cycles - whether the second press
+    rotates (legacy Alt combo) or repeats the ID sort.
     Returns: None.
     """
-    print(f"binding={binding}")
-    result = run_hotkey(binding, 2, modern=True)
+    print(f"binding={binding}, mask={mask}, cycles={cycles}")
+    result = run_hotkey(binding, 2, modern=True, mask=mask)
     expected = [
         {"x": 66, "y": 32, "width": 474, "height": 731},
         {"x": 545, "y": 32, "width": 474, "height": 731},
     ]
     assert result["first"] == expected
-    assert result["second"] == expected[::-1]
+    assert result["second"] == (expected[::-1] if cycles else expected)
     assert all(state["maximized"] == 0 for state in result["secondStates"])
     print(None)
 
