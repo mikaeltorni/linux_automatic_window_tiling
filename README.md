@@ -193,6 +193,35 @@ would fall below that height, keeping many windows usable on a tall monitor. On 
 component uses the shared press-to-capture engine for both keys when
 `ISC_HOTKEY_INTERACTIVE=1`; otherwise it uses the configured values or defaults.
 
+### Runtime settings reference
+
+All four keys live in the extension's own schema
+`org.gnome.shell.extensions.automatic-window-tiling`, compiled into
+`schemas/gschemas.compiled` inside the installed extension directory
+`~/.local/share/gnome-shell/extensions/automatic-window-tiling@local/`
+(the installer also appends that UUID to `org.gnome.shell enabled-extensions`
+and sets `org.gnome.shell disable-user-extensions false`). To change a value
+at runtime without the installer, point `gsettings` at the installed schemas:
+
+```bash
+SCHEMAS="$HOME/.local/share/gnome-shell/extensions/automatic-window-tiling@local/schemas"
+gsettings --schemadir "$SCHEMAS" get  org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows "['<Super>t']"
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-all-windows "['<Super><Shift>t']"
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling application-preferred-widths "['kitty:1300']"
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling portrait-minimum-tile-height 0
+gsettings --schemadir "$SCHEMAS" reset org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows
+```
+
+You can also use the extension's preferences dialog
+(`gnome-extensions prefs automatic-window-tiling@local`). This extension owns
+its own keyboard shortcuts (Super+T / Super+Shift+T and their Ctrl variants);
+the desktop-wide shortcut catalog lives in `linux_hotkey_setup`.
+
+Additional build environment overrides: `AWT_BIN` selects a prebuilt
+`awt-tools` binary and `AWT_RUST_IMAGE` (default `rust:1.99.1-bookworm`)
+selects the container image used when no local Rust toolchain is available.
+
 The installer can run directly as the desktop user or through `sudo`. When run
 through `sudo`, it builds using the `SUDO_USER` toolchain, installs into that
 user's local GNOME Shell extension directory, and applies settings through
