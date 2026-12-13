@@ -237,6 +237,18 @@ Additional build environment overrides: `AWT_BIN` selects a prebuilt
 `awt-tools` binary and `AWT_RUST_IMAGE` (default `rust:1.99.1-bookworm`)
 selects the container image used when no local Rust toolchain is available.
 
+### Environment variables
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `AWT_BINDING` | `<Super>t` | Focused-app tiling accelerator (Ctrl variant added automatically). |
+| `AWT_ALL_BINDING` | `<Super><Shift>t` | All-app tiling accelerator. |
+| `AWT_APP_WIDTHS` | `kitty:1300` | Comma/space-separated `name:width` preferred widths. |
+| `AWT_PORTRAIT_MIN_HEIGHT` | `0` | Portrait-monitor wrap threshold in px (`0` = single column). |
+| `AWT_BIN` | repo `dist/awt-tools` | Prebuilt helper binary override. |
+| `AWT_RUST_IMAGE` | `rust:1.99.1-bookworm` | Container image for the build fallback. |
+| `ISC_HOTKEY_INTERACTIVE` | unset | `1` enables press-to-capture for the two tiling keys on a TTY. |
+
 The installer can run directly as the desktop user or through `sudo`. When run
 through `sudo`, it builds using the `SUDO_USER` toolchain, installs into that
 user's local GNOME Shell extension directory, and applies settings through
