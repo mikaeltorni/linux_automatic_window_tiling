@@ -2,7 +2,7 @@
 
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
-import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState } from './windows.js';
+import { captureWindowState, compareWindowsByTitleId, getFocusWindow, getTileGroupKey, getWindowApplicationId, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
@@ -24,8 +24,10 @@ export class WindowTiler {
    * Parameters: this - controller instance; mode - log label; anchorWindow - focused or background window, or null for all apps without focus;
    *   applicationId - selected identity or null; background - preserve focus and suppress cycling;
    *   includeMinimized - opt in to restoring and tiling minimized windows;
-   *   sortByWindowId - always place windows in stable-sequence (window ID) order, top-left to
-   *   top-right, skipping the focus-first reorder and the repeat-press rotation.
+   *   sortByWindowId - always place windows in window-ID order, top-left to
+   *   top-right, skipping the focus-first reorder and the repeat-press rotation;
+   *   the ID is the trailing number in the window title (falling back to the
+   *   stable sequence when the title has no bare number).
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = false) {
@@ -46,7 +48,9 @@ export class WindowTiler {
       const workArea = workspace.get_work_area_for_monitor(monitorIndex);
       const windows = workspace.list_windows()
         .filter(win => isTileCandidate(win, workspace, monitorIndex, applicationId, includeMinimized))
-        .sort((left, right) => left.get_stable_sequence() - right.get_stable_sequence());
+        .sort((left, right) => sortByWindowId
+          ? compareWindowsByTitleId(left, right)
+          : left.get_stable_sequence() - right.get_stable_sequence());
 
       const focusedIndex = windows.indexOf(anchor);
       if (!sortByWindowId && focusedIndex > 0) {

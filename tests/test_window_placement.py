@@ -273,3 +273,112 @@ def test_vm_checker_rejects_malformed_arguments_before_desktop_access(arguments)
     assert completed.returncode == 2, (arguments, completed.stdout, completed.stderr)
     assert "usage:" in completed.stderr, (arguments, completed.stderr)
     print(None)
+
+
+BASE_STUBS = r'''
+const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
+const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
+const Shell = { ActionMode: { NORMAL: 1 } };
+const handlers = new Map();
+const Main = { wm: {
+  addKeybinding: (key, settings, flags, modes, handler) => handlers.set(key, handler),
+  removeKeybinding: key => handlers.delete(key),
+} };
+const Extension = class {};
+const Gio = {
+  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
+  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
+  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
+};
+'''
+
+
+def test_title_id_parsing_uses_last_bare_number():
+    """Parse the trailing bare number of a title; ignore the worktree-count badge.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = BASE_STUBS + r'''
+const windows = [
+  { get_title: () => "CX3-2 399", get_stable_sequence: () => 1 },
+  { get_title: () => "1 · CX2-2 389", get_stable_sequence: () => 2 },
+  { get_title: () => "Doc - codex_docs-comprehensive-readme ·26", get_stable_sequence: () => 3 },
+  { get_title: () => "no numbers here", get_stable_sequence: () => 4 },
+  { get_title: () => "", get_stable_sequence: () => 5 },
+  { get_stable_sequence: () => 6 },
+];
+process.stdout.write(JSON.stringify([
+  getWindowTitleId(windows[0]),
+  getWindowTitleId(windows[1]),
+  getWindowTitleId(windows[2]),
+  getWindowTitleId(windows[3]),
+  getWindowTitleId(windows[4]),
+  getWindowTitleId(windows[5]),
+]));
+'''
+    result = run_extension(stubs, "")
+    assert result == [399, 389, None, None, None, None]
+    print(None)
+
+
+def test_plain_hotkey_orders_by_title_id_ascending():
+    """Plain Super+T places the lowest title ID top-left, then left-to-right.
+
+    The stable sequences deliberately disagree with the title IDs, proving the
+    title ID — not the stable sequence — drives the plain-combo order.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = BASE_STUBS + r'''
+const settings = { get_strv: () => [], get_int: () => 0 };
+Extension.prototype.getSettings = () => settings;
+const workArea = { x: 0, y: 30, width: 3000, height: 1000 };
+const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () => windows };
+const titles = ["CX3-2 405", "CX2-2 389", "CX3-2 401"];
+const seqs = [10, 20, 30];
+const windows = titles.map((title, index) => {
+  const window = {
+    frame: { x: 0, y: 0, width: 300, height: 300 },
+    get_title: () => title,
+    get_wm_class: () => 'kitty',
+    get_monitor: () => 0, get_workspace: () => workspace,
+    get_stable_sequence: () => seqs[index], get_window_type: () => Meta.WindowType.NORMAL,
+    is_skip_taskbar: () => false, allows_resize: () => true, allows_move: () => true,
+    get_frame_rect: () => ({ ...window.frame }),
+    move_resize_frame: (user, x, y, width, height) => { window.frame = { x, y, width, height }; },
+    move_frame: (user, x, y) => { window.frame.x = x; window.frame.y = y; },
+    raise_and_make_recent_on_workspace: () => {},
+  };
+  return window;
+});
+global.display = { focus_window: windows[0] };
+global.workspace_manager = { get_active_workspace: () => workspace };
+'''
+    invocation = r'''
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 64 });
+const sorted = windows.map(window => ({ ...window.frame }));
+handlers.get("tile-focused-application-windows")(global.display, null, { get_mask: () => 72 });
+const legacy = windows.map(window => ({ ...window.frame }));
+extension.disable();
+process.stdout.write(JSON.stringify({ sorted, legacy }));
+'''
+    result = run_extension(stubs, invocation)
+    # Ascending title IDs 389, 401, 405 take cells 0, 1, 2 (one row, three columns).
+    assert result["sorted"] == [
+        { "x": 2000, "y": 30, "width": 1000, "height": 1000 },   # 405 (window 0) -> cell 2
+        { "x": 0, "y": 30, "width": 1000, "height": 1000 },       # 389 (window 1) -> cell 0
+        { "x": 1000, "y": 30, "width": 1000, "height": 1000 },    # 401 (window 2) -> cell 1
+    ]
+    # Legacy Alt combo cycles the detected tiled order: w2 -> cell 0, w0 -> cell 1, w1 -> cell 2.
+    assert result["legacy"] == [
+        { "x": 1000, "y": 30, "width": 1000, "height": 1000 },
+        { "x": 2000, "y": 30, "width": 1000, "height": 1000 },
+        { "x": 0, "y": 30, "width": 1000, "height": 1000 },
+    ]
+    print(None)
