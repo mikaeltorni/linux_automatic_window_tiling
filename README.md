@@ -8,7 +8,7 @@ This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), 
 
 Linux Automatic Window Tiling is a GNOME Shell extension for shortcut-driven tiling of same-application windows or all eligible windows.
 
-By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. The plain shortcuts always place windows in window-ID order from top-left to top-right; add Alt (the one modifier the keymap leaves free with Super+T) to keep the legacy focus-anchored cycling instead. Tiling starts from a shortcut or D-Bus request.
+By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. The plain shortcuts always place windows in ascending window-ID order (the number in the window title) from top-left to top-right; add Alt (the one modifier the keymap leaves free with Super+T) to keep the legacy focus-anchored cycling instead. Tiling starts from a shortcut or D-Bus request.
 
 [Quick start](#quick-start) · [Features](#features-of-gnome-shell-window-tiling) · [Dependencies](#repository-dependencies) · [Installation](#install-the-gnome-shell-window-tiling-extension) · [Configuration](#configure-gnome-shell-window-tiling) · [Development](#developing-the-gnome-shell-window-tiling-extension) · [Contributing](#contributing) · [Integration](#integrating-gnome-shell-window-tiling) · [FAQ](#gnome-shell-window-tiling-faq) · [License](#license)
 
@@ -80,9 +80,13 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   and windows are requested to fill their complete cells subject to application
   size constraints.
 - GNOME's work area is used, excluding panels and docks.
-- Plain accelerators always sort the selected windows by their window ID
-  (Mutter stable sequence) into the grid row by row, from top-left to
-  top-right, on every press — the layout is deterministic and never rotates.
+- Plain accelerators always sort the selected windows by their window ID —
+  the number shown in the window title (for example 389 before 399) — into
+  the grid row by row, from top-left to top-right, on every press, so the
+  lowest ID sits in the top-left cell (badge 1) and the rest follow left to
+  right (1 2 3 on the top row, 4 5 on the next). The layout is deterministic
+  and never rotates. Windows whose title has no bare number fall back to the
+  Mutter stable sequence.
 - Pressing an Alt accelerator again while the windows already fill the grid
   rotates them by one cell instead of re-tiling them into the same places,
   so tapping the combination repeatedly cycles through the possible

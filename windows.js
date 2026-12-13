@@ -25,6 +25,57 @@ function isHiddenAccWindow(win) {
 }
 
 /**
+ * Extract the numeric window ID displayed in a window title.
+ *
+ * ACC agent terminals carry their session ID as a bare number in the title
+ * (for example "CX3-2 399"); the trailing " ·N" worktree-count badge is not
+ * an all-digit token and is skipped, so the last standalone number wins.
+ * Parameters: win - window whose title is read.
+ * Returns: the parsed title ID, or null when the title has no bare number.
+ */
+export function getWindowTitleId(win) {
+  print(`getWindowTitleId parameters win=${win}`);
+  const title = typeof win?.get_title === 'function' ? String(win.get_title() ?? '') : '';
+  const tokens = title.split(/\s+/).filter(Boolean);
+  for (let index = tokens.length - 1; index >= 0; index--) {
+    if (/^\d+$/.test(tokens[index])) {
+      const result = Number(tokens[index]);
+      print(result);
+      return result;
+    }
+  }
+  print(null);
+  return null;
+}
+
+/**
+ * Order two windows by their title ID, lowest first.
+ *
+ * Windows whose title carries a numeric ID sort before ID-less windows, each
+ * group ascending (IDs numerically, then stable sequence); ties and ID-less
+ * pairs fall back to the stable sequence so the order stays deterministic.
+ * Parameters: left - first window; right - second window.
+ * Returns: a negative, zero or positive comparison result.
+ */
+export function compareWindowsByTitleId(left, right) {
+  print(`compareWindowsByTitleId parameters left=${left} right=${right}`);
+  const leftId = getWindowTitleId(left);
+  const rightId = getWindowTitleId(right);
+  let result;
+  if (leftId !== null && rightId !== null && leftId !== rightId) {
+    result = leftId - rightId;
+  } else if (leftId !== null && rightId === null) {
+    result = -1;
+  } else if (leftId === null && rightId !== null) {
+    result = 1;
+  } else {
+    result = left.get_stable_sequence() - right.get_stable_sequence();
+  }
+  print(result);
+  return result;
+}
+
+/**
  * Accept an anchor with a monitor and, when requested, an application identity.
  * Parameters: win - possible anchor; applicationId - required identity, or undefined for all apps.
  * Returns: whether this window can identify the requested tiling scope.
