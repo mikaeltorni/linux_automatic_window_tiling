@@ -44,6 +44,12 @@ Shift shortcuts use the current monitor when there is no focused app window.
 
 ![Super+T tiles the focused app, and Super+Shift+T tiles across apps. Add Ctrl to either shortcut to include minimized windows.](docs/window-tiling-modes.svg)
 
+## Requirements
+
+- **Tested on:** Ubuntu 24.04.5 LTS (x86_64) with GNOME Shell 46 on X11 — the workstation VM used for verification.
+- GNOME Shell 45–50 (see the extension `metadata.json`); the X11 session is what was verified — geometry probing on Wayland is untested
+- A running GNOME Shell session and the `gnome-extensions` CLI for deployment
+
 ## Repository dependencies
 
 The standalone command above installs directly from this checkout. It does not fetch setup repositories or require GitHub credentials. It needs the build and desktop tools listed below; obtaining a toolchain or container image can require network access.
