@@ -82,9 +82,12 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   If no uniform grid can fit the application minimum sizes, the original
   window positions, sizes, and maximized/fullscreen/minimized states are restored.
   The journal explains why the request could not fit.
-- Kitty uses a 1300px preferred width to choose grid density on wide monitors,
-  and windows are requested to fill their complete cells subject to application
-  size constraints.
+- Kitty uses a 1300px preferred width to choose grid density on wide monitors.
+  By default (`AWT_KITTY_TILE_GAP=6`), tiled CLI console Kitty windows (plain
+  `kitty` and all `kitty-*` instances) keep a small 6px gap between adjacent
+  tiles and from the monitor work-area edges; non-Kitty windows stay flush to
+  their cells. Set `AWT_KITTY_TILE_GAP=0` (or `off`) or `kitty-tile-gap` to `0`
+  to disable the gap.
 - GNOME's work area is used, excluding panels and docks.
 - `Super+T` fills the grid from left to right, then top to bottom. For example,
   windows 400 and 403 take the top row of a 2×2 grid, with 420 and 421 below.
@@ -200,6 +203,7 @@ built-in behavior. Components write the following GSettings keys.
 | `keybinding` | `tile-focused-application-windows`, `tile-all-windows` | `AWT_BINDING`, `AWT_ALL_BINDING` | `<Super>t`, `<Super><Shift>t` |
 | `per_app_widths` | `application-preferred-widths` | `AWT_APP_WIDTHS` | `kitty:1300` |
 | `portrait_stacking` | `portrait-minimum-tile-height` | `AWT_PORTRAIT_MIN_HEIGHT` | `0` |
+| `kitty_tile_gap` | `kitty-tile-gap` | `AWT_KITTY_TILE_GAP` | `6` |
 
 `AWT_BINDING` selects the focused-app accelerator and `AWT_ALL_BINDING` selects
 the all-app accelerator. The installer adds the Ctrl variant and the Alt
@@ -229,7 +233,7 @@ component uses the shared press-to-capture engine for both keys when
 
 ### Runtime settings reference
 
-All four keys live in the extension's own schema
+All five keys live in the extension's own schema
 `org.gnome.shell.extensions.automatic-window-tiling`, compiled into
 `schemas/gschemas.compiled` inside the installed extension directory
 `~/.local/share/gnome-shell/extensions/automatic-window-tiling@local/`
@@ -244,6 +248,7 @@ gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-windo
 gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling tile-all-windows "['<Super><Shift>t', '<Control><Super><Shift>t', '<Super><Shift><Alt>t', '<Control><Super><Shift><Alt>t']"
 gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling application-preferred-widths "['kitty:1300']"
 gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling portrait-minimum-tile-height 0
+gsettings --schemadir "$SCHEMAS" set  org.gnome.shell.extensions.automatic-window-tiling kitty-tile-gap 6
 gsettings --schemadir "$SCHEMAS" reset org.gnome.shell.extensions.automatic-window-tiling tile-focused-application-windows
 ```
 
@@ -264,6 +269,7 @@ selects the container image used when no local Rust toolchain is available.
 | `AWT_ALL_BINDING` | `<Super><Shift>t` | All-app tiling accelerator. |
 | `AWT_APP_WIDTHS` | `kitty:1300` | Comma/space-separated `name:width` preferred widths. |
 | `AWT_PORTRAIT_MIN_HEIGHT` | `0` | Portrait-monitor wrap threshold in px (`0` = single column). |
+| `AWT_KITTY_TILE_GAP` | `6` | Pixel gap between and around tiled CLI console Kitty windows (`0`/`off` disables; `on` uses default `6`; honored at install and runtime). |
 | `AWT_BIN` | repo `dist/awt-tools` | Prebuilt helper binary override. |
 | `AWT_RUST_IMAGE` | `rust:1.99.1-bookworm` | Container image for the build fallback. |
 | `ISC_HOTKEY_INTERACTIVE` | unset | `1` enables press-to-capture for the two tiling keys on a TTY. |
