@@ -244,16 +244,11 @@ const TILE_MATCH_MINIMUM_TOLERANCE = 24;
  * cell rectangle, so windows that only approximate the requested size (size
  * increments, minimum sizes) still count as tiled.
  *
- * @param {{x: number, y: number, width: number, height: number}} frame -
- *   Current window frame in physical pixels.
- * @param {number} cellCount - Number of occupied cells (window count).
- * @param {number} rows - Number of grid rows.
- * @param {number} columns - Number of grid columns.
- * @param {{x: number, y: number, width: number, height: number}} workArea -
- *   Available work area in physical pixels.
- * @returns {number} Zero-based cell index, or -1 when the frame matches none.
+ * Parameters: frame - window bounds; cellCount - occupied cells; rows - row count; columns - column count; workArea - usable bounds.
+ * Returns: matched cell index or -1.
  */
 function findTileCell(frame, cellCount, rows, columns, workArea) {
+  print(`findTileCell parameters frame=${frame} cellCount=${cellCount} rows=${rows} columns=${columns} workArea=${workArea}`);
   for (let cell = 0; cell < cellCount; cell++) {
     const tile = calculateTileRect(cell, rows, columns, workArea);
     const toleranceX = Math.max(TILE_MATCH_MINIMUM_TOLERANCE, tile.width * TILE_MATCH_RELATIVE_TOLERANCE);
@@ -265,28 +260,26 @@ function findTileCell(frame, cellCount, rows, columns, workArea) {
       && Math.abs(frame.width - tile.width) <= toleranceX
       && Math.abs(frame.height - tile.height) <= toleranceY
     ) {
+      print(cell);
       return cell;
     }
   }
 
+  print(-1);
   return -1;
 }
 
 /**
  * Detect the cell order of windows that are already tiled into the grid.
  *
- * @param {Array<?{x: number, y: number, width: number, height: number}>} frames -
- *   Current window frames, indexed like the window list.
- * @param {number} rows - Number of grid rows.
- * @param {number} columns - Number of grid columns.
- * @param {{x: number, y: number, width: number, height: number}} workArea -
- *   Available work area in physical pixels.
- * @returns {?Array<number>} Window indices keyed by cell index when every
- *   window fills a distinct cell of the grid, otherwise null.
+ * Parameters: frames - current window bounds; rows - row count; columns - column count; workArea - usable bounds.
+ * Returns: window indices in cell order, or null for an unmatched grid.
  */
 export function detectTiledOrder(frames, rows, columns, workArea) {
+  print(`detectTiledOrder parameters frames=${frames} rows=${rows} columns=${columns} workArea=${workArea}`);
   const count = frames.length;
   if (count === 0 || rows * columns < count) {
+    print(null);
     return null;
   }
 
@@ -295,16 +288,19 @@ export function detectTiledOrder(frames, rows, columns, workArea) {
     const frame = frames[index];
     if (!frame || !Number.isFinite(frame.x) || !Number.isFinite(frame.y)
       || !Number.isFinite(frame.width) || !Number.isFinite(frame.height)) {
+      print(null);
       return null;
     }
 
     const cell = findTileCell(frame, count, rows, columns, workArea);
     if (cell < 0 || order[cell] !== -1) {
+      print(null);
       return null;
     }
     order[cell] = index;
   }
 
+  print(order);
   return order;
 }
 

@@ -838,9 +838,15 @@ def test_tile_rects_cover_uneven_work_area_without_gaps():
 
 
 def _run_layout_module(body):
-    """Evaluate the whole layout module (exports stripped) plus a test body."""
+    """Evaluate the layout module with a GJS print shim.
+    Parameters: body - JavaScript test invocation.
+    Returns: decoded result.
+    """
+    print(f"body={body}")
     source = (ROOT / "layout.js").read_text(encoding="utf-8").replace("export function", "function")
-    return _run_javascript(source, body)
+    result = _run_javascript(GJS_PRINT_SHIM + source, body)
+    print(result)
+    return result
 
 
 def _detect_tiled_order(frames, rows, columns, width, height):
