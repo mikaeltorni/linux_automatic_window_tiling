@@ -8,7 +8,7 @@ This repository is part of [Mt_stack](https://github.com/mikaeltorni/mt_stack), 
 
 Linux Automatic Window Tiling is a GNOME Shell extension for shortcut-driven tiling of same-application windows or all eligible windows.
 
-By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. The plain shortcuts always place windows in ascending window-ID order (the number in the window title) from top-left to top-right; add Alt (the one modifier the keymap leaves free with Super+T) to keep the legacy focus-anchored cycling instead. Tiling starts from a shortcut or D-Bus request.
+By default, `Super+T` tiles the focused app and `Super+Shift+T` tiles across apps on the current workspace and monitor. Add Ctrl to either shortcut to restore and tile minimized windows. Shortcuts without Alt place windows in ascending ID order, starting at the top left. For Agent Command Center (ACC) terminals on X11, the ID is the permanent white number beside the agent label. Use `Super+Alt+T` for focus-first tiling and rotation. Tiling starts from a shortcut or D-Bus request.
 
 [Quick start](#quick-start) · [Features](#features-of-gnome-shell-window-tiling) · [Dependencies](#repository-dependencies) · [Installation](#install-the-gnome-shell-window-tiling-extension) · [Configuration](#configure-gnome-shell-window-tiling) · [Development](#developing-the-gnome-shell-window-tiling-extension) · [Contributing](#contributing) · [Integration](#integrating-gnome-shell-window-tiling) · [FAQ](#gnome-shell-window-tiling-faq) · [License](#license)
 
@@ -86,17 +86,21 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   and windows are requested to fill their complete cells subject to application
   size constraints.
 - GNOME's work area is used, excluding panels and docks.
-- Plain accelerators always sort the selected windows by their window ID —
-  the number shown in the window title (for example 389 before 399) — into
-  the grid row by row, from top-left to top-right, on every press, so the
-  lowest ID sits in the top-left cell (badge 1) and the rest follow left to
-  right (1 2 3 on the top row, 4 5 on the next). The layout is deterministic
-  and never rotates. Windows whose title has no bare number fall back to the
-  Mutter stable sequence.
-- Pressing an Alt accelerator again while the windows already fill the grid
-  rotates them by one cell instead of re-tiling them into the same places,
-  so tapping the combination repeatedly cycles through the possible
-  arrangements. Alt combos also anchor the focused window in the first cell.
+- `Super+T` fills the grid from left to right, then top to bottom. For example,
+  windows 400 and 403 take the top row of a 2×2 grid, with 420 and 421 below.
+  Pressing it again keeps that order even if focus has changed.
+- ACC draws the permanent ID separately from the window title and the numbered
+  grid position. On X11 the tiler matches each window in `outline_window_index.json`
+  to its `display_id` in `cli_window_ids.json` by `note_id`. It reads these files
+  from `$XDG_STATE_HOME/codex-agent-tracker` (normally
+  `~/.local/state/codex-agent-tracker`) or `CODEX_AGENT_TRACKER_STATE_DIR`
+  if set in GNOME Shell's environment.
+- Windows without a matching ACC entry use the last standalone number in their
+  title. Windows with no number follow those with IDs. Mutter's stable sequence
+  orders unnumbered windows and breaks ties. ACC is optional.
+- `Super+Alt+T` puts the focused window first when creating a grid. If the
+  windows already fill the grid, it rotates them by one cell. Press `Super+T`
+  to restore ascending order. Alt also works with the Ctrl and Shift variants.
 
 ## Install the GNOME Shell Window Tiling Extension
 
@@ -383,14 +387,13 @@ window in that workspace. The checker requires Python 3, `xdotool`, `xprop`,
 and `xwininfo` (the latter two are in Ubuntu's `x11-utils` package).
 
 Run inside the VM's X11 desktop, or an SSH shell using that desktop's display,
-X authority, runtime directory, and session bus. Use the installed bindings for
-`--key`; these examples use the defaults (`super+y` is valid for a customized
-Super+Y binding):
+X authority, runtime directory, and session bus. Use the Alt bindings for this rotation check. The plain
+shortcuts deliberately repeat the same order.
 
 ```bash
 mapfile -t window_ids < <(xdotool search --onlyvisible --desktop "$(xdotool get_desktop)" --class Gnome-terminal)
-python3 tests/check_vm_tiling.py --key super+t --windows "${window_ids[@]}"
-python3 tests/check_vm_tiling.py --key super+shift+t --windows "${window_ids[@]}"
+python3 tests/check_vm_tiling.py --key super+alt+t --windows "${window_ids[@]}"
+python3 tests/check_vm_tiling.py --key super+shift+alt+t --windows "${window_ids[@]}"
 ```
 
 For a window set known to exceed the available grid capacity, add
