@@ -18,6 +18,7 @@
 #                              AWT_ALL_BINDING).
 #   awt_configure_app_widths - set per-application preferred widths (AWT_APP_WIDTHS).
 #   awt_configure_portrait_stacking - set the portrait minimum tile height.
+#   awt_configure_kitty_tile_gap - set the Kitty console tile gap (AWT_KITTY_TILE_GAP).
 #
 # Required globals (exported by install.sh before sourcing this file):
 #   SCRIPT_DIR TARGET_USER TARGET_UID TARGET_HOME RUNTIME_DIR USER_BUS
@@ -29,6 +30,7 @@ BINDING_KEY="tile-focused-application-windows"
 ALL_BINDING_KEY="tile-all-windows"
 APP_WIDTHS_KEY="application-preferred-widths"
 PORTRAIT_MIN_HEIGHT_KEY="portrait-minimum-tile-height"
+KITTY_TILE_GAP_KEY="kitty-tile-gap"
 
 # Defaults preserve the extension's built-in behavior. Override via the
 # environment to customize a clean or scripted install.
@@ -36,6 +38,7 @@ AWT_BINDING="${AWT_BINDING:-<Super>t}"
 AWT_ALL_BINDING="${AWT_ALL_BINDING:-<Super><Shift>t}"
 AWT_APP_WIDTHS="${AWT_APP_WIDTHS:-kitty:1300}"
 AWT_PORTRAIT_MIN_HEIGHT="${AWT_PORTRAIT_MIN_HEIGHT:-0}"
+AWT_KITTY_TILE_GAP="${AWT_KITTY_TILE_GAP:-6}"
 
 # Run a command inside the target user's session environment (HOME, D-Bus,
 # display, runtime dir). Executes directly when already that user, otherwise
@@ -192,13 +195,13 @@ awt_install_core() {
   return 0
 }
 
-# Install the extension and all three tunings without an external component runtime.
+# Install the extension and all default-on tunings without an external component runtime.
 # Parameters: none; tunings come from parsed AWT_* values and existing defaults.
 # Returns: 0 after installation, or the first failed operation's status.
 awt_install_standalone() {
   printf 'awt_install_standalone parameters=none\n' >&2
   local operation result
-  for operation in awt_install_core awt_configure_keybinding awt_configure_app_widths awt_configure_portrait_stacking; do
+  for operation in awt_install_core awt_configure_keybinding awt_configure_app_widths awt_configure_portrait_stacking awt_configure_kitty_tile_gap; do
     if "$operation"; then
       :
     else
@@ -342,6 +345,34 @@ awt_configure_portrait_stacking() {
     "$SCHEMA_ID" "$PORTRAIT_MIN_HEIGHT_KEY" "$AWT_PORTRAIT_MIN_HEIGHT"
 }
 
+# Set the Kitty console tile gap from AWT_KITTY_TILE_GAP (default 6px; 0/off disables).
+# Parameters: none; reads AWT_KITTY_TILE_GAP from the environment.
+# Returns: 0 on success; 2 when AWT_KITTY_TILE_GAP has an invalid value; otherwise gsettings status.
+awt_configure_kitty_tile_gap() {
+  printf 'awt_configure_kitty_tile_gap parameters=none\n' >&2
+  local raw="${AWT_KITTY_TILE_GAP:-6}" normalized gap result=0
+  normalized="${raw,,}"
+  case "$normalized" in
+    off|false|no) gap=0 ;;
+    on|true|yes) gap=6 ;;
+    *)
+      if [[ "$normalized" =~ ^[0-9]+$ ]]; then
+        gap="$normalized"
+      else
+        installer_log "invalid AWT_KITTY_TILE_GAP value '$raw' (expected non-negative integer, on, or off); nothing written"
+        printf 'awt_configure_kitty_tile_gap: invalid AWT_KITTY_TILE_GAP value %s (expected non-negative integer, on, or off)\n' "$raw" >&2
+        printf 'awt_configure_kitty_tile_gap return=2\n' >&2
+        return 2
+      fi
+      ;;
+  esac
+  installer_log "applying Kitty console tile gap: ${gap}px"
+  run_as_target gsettings --schemadir "$TARGET_DIR/schemas" set \
+    "$SCHEMA_ID" "$KITTY_TILE_GAP_KEY" "$gap" || result=$?
+  printf 'awt_configure_kitty_tile_gap return=%s\n' "$result" >&2
+  return "$result"
+}
+
 ###############################################################################
 # Detection and uninstall (component lifecycle)
 ###############################################################################
@@ -371,7 +402,25 @@ awt_reset() {
 detect_awt_keybinding()        { awt_schema_present; }
 detect_awt_app_widths()        { awt_schema_present; }
 detect_awt_portrait_stacking() { awt_schema_present; }
+# Detect whether the kitty_tile_gap component schema is present.
+# Parameters: none. Returns: 0 when schema is readable, nonzero otherwise.
+detect_awt_kitty_tile_gap() {
+  printf 'detect_awt_kitty_tile_gap parameters=none\n' >&2
+  local result=0
+  awt_schema_present || result=$?
+  printf 'detect_awt_kitty_tile_gap return=%s\n' "$result" >&2
+  return "$result"
+}
 
 uninstall_awt_keybinding()        { installer_log "resetting $BINDING_KEY and $ALL_BINDING_KEY"; awt_reset "$BINDING_KEY"; awt_reset "$ALL_BINDING_KEY"; }
 uninstall_awt_app_widths()        { installer_log "resetting $APP_WIDTHS_KEY";        awt_reset "$APP_WIDTHS_KEY"; }
 uninstall_awt_portrait_stacking() { installer_log "resetting $PORTRAIT_MIN_HEIGHT_KEY"; awt_reset "$PORTRAIT_MIN_HEIGHT_KEY"; }
+# Reset the Kitty console tile gap key to its schema default.
+# Parameters: none. Returns: 0.
+uninstall_awt_kitty_tile_gap() {
+  printf 'uninstall_awt_kitty_tile_gap parameters=none\n' >&2
+  installer_log "resetting $KITTY_TILE_GAP_KEY"
+  awt_reset "$KITTY_TILE_GAP_KEY"
+  printf 'uninstall_awt_kitty_tile_gap return=0\n' >&2
+  return 0
+}

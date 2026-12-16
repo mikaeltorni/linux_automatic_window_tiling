@@ -381,6 +381,18 @@ export function getTileGroupKey(applicationId) {
 }
 
 /**
+ * Identify whether a window belongs to the CLI console Kitty terminal family.
+ * Parameters: win - candidate window.
+ * Returns: whether the window is a plain kitty or kitty-* console instance.
+ */
+export function isKittyWindow(win) {
+  print(`isKittyWindow parameters win=${win}`);
+  const result = Boolean(win) && getTileGroupKey(getWindowApplicationId(win)) === 'kitty';
+  print(result);
+  return result;
+}
+
+/**
  * Decide whether a window belongs in the tiling set.
  *
  * A candidate must be movable/resizable, live on the target monitor and

@@ -559,3 +559,139 @@ process.stdout.write(JSON.stringify([auto, positions()]));
         assert positions[6] == [2560, 3568]
         assert len({tuple(point) for point in positions}) == 8
     print(None)
+
+
+def test_kitty_tile_gap_applies_only_to_kitty_console_windows():
+    """Apply the configured pixel gap only to Kitty console windows and honor AWT_KITTY_TILE_GAP.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = BASE_STUBS + r'''
+let envGap = null;
+let configuredGap = 6;
+const GLib = {
+  getenv: key => key === 'AWT_KITTY_TILE_GAP' ? envGap : null,
+  build_filenamev: parts => parts.join('/'),
+  file_get_contents: () => [false, null],
+};
+const settings = {
+  get_strv: () => ['kitty:1300'],
+  get_int: key => key === 'kitty-tile-gap' ? configuredGap : 0,
+};
+Extension.prototype.getSettings = () => settings;
+const area = { x: 100, y: 40, width: 2000, height: 1000 };
+let windows = [];
+const workspace = { index: () => 0, get_work_area_for_monitor: () => area, list_windows: () => windows };
+const makeWin = (id, wmClass, gtkAppId = null) => {
+  const win = {
+    frame: { x: 120, y: 60, width: 400, height: 300 },
+    get_gtk_application_id: () => gtkAppId,
+    get_wm_class: () => wmClass,
+    get_title: () => `Win ${id}`,
+    get_monitor: () => 0,
+    get_workspace: () => workspace,
+    get_stable_sequence: () => id,
+    get_window_type: () => Meta.WindowType.NORMAL,
+    is_skip_taskbar: () => false,
+    allows_resize: () => true,
+    allows_move: () => true,
+    get_frame_rect: () => ({ ...win.frame }),
+    move_resize_frame: (_u, x, y, width, height) => { win.frame = { x, y, width, height }; },
+    move_frame: (_u, x, y) => { win.frame.x = x; win.frame.y = y; },
+    raise_and_make_recent_on_workspace: () => {},
+  };
+  return win;
+};
+global.workspace_manager = { get_active_workspace: () => workspace };
+'''
+    invocation = r'''
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+const tileFocused = (mask = 64) => handlers.get('tile-focused-application-windows')(global.display, null, { get_mask: () => mask });
+const tileAll = (mask = 64) => handlers.get('tile-all-windows')(global.display, null, { get_mask: () => mask });
+
+// 1. Four Kitty console instances (plain + ACC + provider icon) with default 6px gap.
+windows = [
+  makeWin(1, 'kitty'),
+  makeWin(2, 'kitty-acc-agent-codex'),
+  makeWin(3, 'kitty-agent-cca'),
+  makeWin(4, 'kitty-acc-agent-claude'),
+];
+global.display = { focus_window: windows[0] };
+tileFocused(64);
+const kittyGrid = windows.map(w => ({ ...w.frame }));
+tileFocused(72);
+const kittyCycled = windows.map(w => ({ ...w.frame }));
+
+// 2. Non-Kitty windows must stay completely flush (0px gap).
+windows = [
+  makeWin(1, 'gnome-terminal-server', 'org.gnome.terminal'),
+  makeWin(2, 'gnome-terminal-server', 'org.gnome.terminal'),
+];
+global.display = { focus_window: windows[0] };
+tileFocused(64);
+const nonKittyGrid = windows.map(w => ({ ...w.frame }));
+
+// 3. Mixed Super+Shift+T: only the Kitty window gets the gap; Chrome stays flush.
+windows = [
+  makeWin(1, 'kitty-acc-agent-codex'),
+  makeWin(2, 'google-chrome', 'com.google.Chrome'),
+];
+global.display = { focus_window: windows[0] };
+tileAll(64);
+const mixedGrid = windows.map(w => ({ ...w.frame }));
+
+// 4. Runtime AWT_KITTY_TILE_GAP overrides GSettings (off/0 disables, positive overrides, on enables).
+windows = [makeWin(1, 'kitty'), makeWin(2, 'kitty-acc-agent-codex')];
+global.display = { focus_window: windows[0] };
+envGap = 'off';
+tileFocused(64);
+const envOff = windows.map(w => ({ ...w.frame }));
+
+envGap = '10';
+tileFocused(64);
+const envTen = windows.map(w => ({ ...w.frame }));
+
+configuredGap = 0;
+envGap = 'on';
+tileFocused(64);
+const envOn = windows.map(w => ({ ...w.frame }));
+
+extension.disable();
+process.stdout.write(JSON.stringify({ kittyGrid, kittyCycled, nonKittyGrid, mixedGrid, envOff, envTen, envOn }));
+'''
+    result = run_extension(stubs, invocation)
+
+    # 1. Pure 2x2 Kitty grid with 6px outer + inner gaps on area (100, 40, 2000x1000).
+    kg = result["kittyGrid"]
+    assert kg[0]["x"] == 106 and kg[0]["y"] == 46
+    assert kg[1]["x"] - (kg[0]["x"] + kg[0]["width"]) == 6
+    assert kg[1]["x"] + kg[1]["width"] == 2094
+    assert kg[2]["y"] - (kg[0]["y"] + kg[0]["height"]) == 6
+    assert kg[2]["y"] + kg[2]["height"] == 1034
+    assert kg[3]["x"] == kg[1]["x"] and kg[3]["y"] == kg[2]["y"]
+    # Alt-cycling detects the gapped Kitty cells and rotates by one slot.
+    assert result["kittyCycled"][0] == kg[3]
+    assert result["kittyCycled"][1] == kg[0]
+
+    # 2. Non-Kitty windows remain flush to work area with 0px gap.
+    nk = result["nonKittyGrid"]
+    assert nk[0] == {"x": 100, "y": 40, "width": 1000, "height": 1000}
+    assert nk[1] == {"x": 1100, "y": 40, "width": 1000, "height": 1000}
+
+    # 3. Mixed Super+Shift+T: Kitty window inset by 6px, Chrome flush to its cell, no overlap.
+    mg = result["mixedGrid"]
+    assert mg[0]["x"] == 106 and mg[0]["y"] == 46
+    assert mg[0]["y"] + mg[0]["height"] == 1034
+    assert mg[0]["x"] + mg[0]["width"] < mg[1]["x"]
+    assert mg[1] == {"x": 1100, "y": 40, "width": 1000, "height": 1000}
+
+    # 4. Runtime env overrides.
+    assert result["envOff"][0] == {"x": 100, "y": 40, "width": 1000, "height": 1000}
+    assert result["envTen"][0]["x"] == 110 and result["envTen"][0]["y"] == 50
+    assert result["envTen"][1]["x"] - (result["envTen"][0]["x"] + result["envTen"][0]["width"]) == 10
+    assert result["envTen"][1]["x"] + result["envTen"][1]["width"] == 2090
+    assert result["envOn"][0]["x"] == 106 and result["envOn"][0]["y"] == 46
+    print(None)

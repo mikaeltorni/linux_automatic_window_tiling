@@ -48,5 +48,15 @@
         once there are many windows on a tall monitor.
       </description>
     </key>
+    <key name="kitty-tile-gap" type="i">
+      <default>6</default>
+      <summary>Pixel gap around and between tiled Kitty console windows</summary>
+      <description>
+        Small pixel gap reserved between adjacent tiled CLI console Kitty
+        windows (plain kitty and kitty-* instances) and from the monitor work
+        area edges. Set to 0 to disable gaps. Non-Kitty windows are never
+        affected.
+      </description>
+    </key>
   </schema>
 </schemalist>

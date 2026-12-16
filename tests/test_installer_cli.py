@@ -330,11 +330,39 @@ def test_standalone_install_needs_no_framework_or_git_access(installer_environme
     calls = effects.read_text()
     assert "network-attempt" not in calls, calls
     assert "application-preferred-widths" in calls and "portrait-minimum-tile-height" in calls
+    assert "kitty-tile-gap\t6" in calls, calls
     binding = "<Super>y" if len(arguments) > 1 else "<Super>t"
     all_binding = binding.replace("<Super>", "<Super><Shift>")
     assert f"tile-focused-application-windows\t{expected_strv(binding)}" in calls, calls
     assert f"tile-all-windows\t{expected_strv(all_binding)}" in calls, calls
     assert "Installed automatic-window-tiling@local." in result.stdout
+    print(None)
+
+
+def test_kitty_tile_gap_installer_defaults_and_env_overrides(installer_environment):
+    """Apply AWT_KITTY_TILE_GAP defaults, overrides, and invalid-value rejection during install.
+
+    Parameters: installer_environment - isolated installer fixture.
+    Returns: None.
+    """
+    print(f"installer_environment={installer_environment}")
+    _, _, effects, environment = installer_environment
+
+    for value, expected in [(None, "6"), ("0", "0"), ("off", "0"), ("on", "6"), ("8", "8")]:
+        effects.write_text("")
+        if value is None:
+            environment.pop("AWT_KITTY_TILE_GAP", None)
+        else:
+            environment["AWT_KITTY_TILE_GAP"] = value
+        result = run_installer(installer_environment, ["--standalone"])
+        assert result.returncode == 0, (value, result.stdout, result.stderr)
+        assert f"kitty-tile-gap\t{expected}" in effects.read_text(), (value, effects.read_text())
+
+    effects.write_text("")
+    environment["AWT_KITTY_TILE_GAP"] = "invalid"
+    rejected = run_installer(installer_environment, ["--standalone"])
+    assert rejected.returncode == 2, (rejected.returncode, rejected.stdout, rejected.stderr)
+    assert "kitty-tile-gap" not in effects.read_text(), effects.read_text()
     print(None)
 
 

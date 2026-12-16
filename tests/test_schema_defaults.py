@@ -36,6 +36,7 @@ MANAGED_KEYS = {
     "tile-all-windows": ("AWT_ALL_BINDING", "as"),
     "application-preferred-widths": ("AWT_APP_WIDTHS", "as"),
     "portrait-minimum-tile-height": ("AWT_PORTRAIT_MIN_HEIGHT", "i"),
+    "kitty-tile-gap": ("AWT_KITTY_TILE_GAP", "i"),
 }
 
 
