@@ -21,4 +21,5 @@ ISC_COMPONENTS=(
   "keybinding|Tiling accelerators (default Super+T / Super+Shift+T, Ctrl includes minimized)|on|awt_configure_keybinding|detect_awt_keybinding|uninstall_awt_keybinding"
   "per_app_widths|Per-application preferred tile widths (kitty:1300)|on|awt_configure_app_widths|detect_awt_app_widths|uninstall_awt_app_widths"
   "portrait_stacking|Portrait monitor vertical stacking minimum height|on|awt_configure_portrait_stacking|detect_awt_portrait_stacking|uninstall_awt_portrait_stacking"
+  "kitty_tile_gap|Small pixel gap around and between tiled Kitty console windows (default 6px)|on|awt_configure_kitty_tile_gap|detect_awt_kitty_tile_gap|uninstall_awt_kitty_tile_gap"
 )

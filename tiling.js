@@ -2,7 +2,7 @@
 
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
-import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
+import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isKittyWindow, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
@@ -40,7 +40,7 @@ export class WindowTiler {
     }
 
     try {
-      const { widthMatchers, portraitMinimumTileHeight } = readTilingPreferences(this._settings);
+      const { widthMatchers, portraitMinimumTileHeight, kittyTileGap } = readTilingPreferences(this._settings);
       const workspace = background
         ? anchorWindow.get_workspace()
         : global.workspace_manager.get_active_workspace();
@@ -73,6 +73,8 @@ export class WindowTiler {
       );
       let grid = chooseGrid(windows.length, workArea, preferredWidth, portraitMinimumTileHeight);
       const hasAccTerminals = windows.some(isAccTerminal);
+      const allKittyWindows = windows.every(isKittyWindow);
+      const gridGap = allKittyWindows ? kittyTileGap : 0;
       const states = windows.map(win => captureWindowState(win));
       const frames = states.map(state => state.frame);
       let minimumSize = { width: 0, height: 0 };
@@ -85,21 +87,22 @@ export class WindowTiler {
         const lastRow = (rows - 1) * columns;
         const gap = hasAccTerminals && rows > 1 ? rows * columns - windows.length : 0;
         const cellIndex = index => index < lastRow ? index : index + gap;
-        const tiledOrder = background || sortByWindowId ? null : detectTiledOrder(frames, rows, columns, workArea, cellIndex);
+        const tiledOrder = background || sortByWindowId ? null : detectTiledOrder(frames, rows, columns, workArea, cellIndex, gridGap);
         const ordered = tiledOrder
           ? cycleTiledOrder(tiledOrder).map(windowIndex => windows[windowIndex])
           : windows;
-        console.log(LOG_PREFIX + ':', `grid=${rows}x${columns} mode=${tiledOrder ? 'cycle' : 'tile'}`);
+        console.log(LOG_PREFIX + ':', `grid=${rows}x${columns} mode=${tiledOrder ? 'cycle' : 'tile'} kittyTileGap=${kittyTileGap}`);
 
         for (let index = 0; index < ordered.length; index++) {
           const win = ordered[index];
-          const tile = calculateTileRect(cellIndex(index), rows, columns, workArea);
+          const tileGap = isKittyWindow(win) ? kittyTileGap : 0;
+          const tile = calculateTileRect(cellIndex(index), rows, columns, workArea, tileGap);
           const frame = placeWindowInTile(win, tile);
           minimumSize = minimumSizeAfterPlacement(frame, tile, minimumSize);
           console.log(LOG_PREFIX + ':', `requested ${tile.x},${tile.y} ${tile.width}x${tile.height} -> actual ${frame ? `${frame.x},${frame.y} ${frame.width}x${frame.height}` : 'unknown'}`);
         }
 
-        const nextGrid = constrainGridToWindowSize(windows.length, workArea, grid, minimumSize);
+        const nextGrid = constrainGridToWindowSize(windows.length, workArea, grid, minimumSize, gridGap);
         if (!nextGrid) {
           windows.forEach((win, index) => restoreWindowState(win, states[index]));
           console.warn(LOG_PREFIX + ':', 'client minimum sizes prevent all windows fitting in the work area; previous window layout restored');

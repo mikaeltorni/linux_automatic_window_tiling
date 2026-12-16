@@ -86,31 +86,21 @@ def _choose_grid(window_count, width, height, preferred_width):
     return result
 
 
-def _calculate_tile_rect(index, rows, columns, width, height, x=0, y=0):
-    """Run the extension's calculateTileRect via node and return its result."""
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is required to evaluate calculateTileRect")
+def _calculate_tile_rect(index, rows, columns, width, height, x=0, y=0, tile_gap=0):
+    """Run the extension's calculateTileRect via node and return its result.
 
-    source = (ROOT / "layout.js").read_text(encoding="utf-8")
-    function_source = _extract_function(source, "calculateTileRect")
-    script = f"""
-{function_source}
-const result = calculateTileRect(
-    {index},
-    {rows},
-    {columns},
-    {{ x: {x}, y: {y}, width: {width}, height: {height} }},
-);
-console.log(JSON.stringify(result));
-"""
-    completed = subprocess.run(
-        [node, "-e", script],
-        capture_output=True,
-        text=True,
-        check=True,
+    Parameters: index - cell index; rows - grid rows; columns - grid columns;
+    width - work-area width; height - work-area height; x - work-area x origin;
+    y - work-area y origin; tile_gap - optional pixel gap between tiles and edges.
+    Returns: calculated tile bounds dictionary.
+    """
+    print(f"index={index}, rows={rows}, columns={columns}, width={width}, height={height}, x={x}, y={y}, tile_gap={tile_gap}")
+    result = _run_layout_module(
+        f"console.log(JSON.stringify(calculateTileRect({index}, {rows}, {columns}, "
+        f"{{ x: {x}, y: {y}, width: {width}, height: {height} }}, {tile_gap})));"
     )
-    return json.loads(completed.stdout.strip())
+    print(result)
+    return result
 
 
 def test_extension_filters_by_application_workspace_and_monitor():
@@ -704,6 +694,7 @@ def test_component_manifest_lists_customizable_features():
         ("keybinding", "awt_configure_keybinding"),
         ("per_app_widths", "awt_configure_app_widths"),
         ("portrait_stacking", "awt_configure_portrait_stacking"),
+        ("kitty_tile_gap", "awt_configure_kitty_tile_gap"),
     ):
         assert component_id in manifest
         assert function in manifest
@@ -835,6 +826,28 @@ def test_tile_rects_cover_uneven_work_area_without_gaps():
     assert tiles[1]["x"] == tiles[0]["x"] + tiles[0]["width"]
     assert tiles[2]["x"] == tiles[1]["x"] + tiles[1]["width"]
     assert tiles[2]["x"] + tiles[2]["width"] == 1000
+
+
+def test_calculate_tile_rect_applies_uniform_outer_and_inner_gap():
+    """Reserve uniform monitor-edge and inter-tile gaps when tile_gap is positive.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    single = _calculate_tile_rect(0, 1, 1, 1000, 800, x=10, y=20, tile_gap=6)
+    assert single == {"x": 16, "y": 26, "width": 988, "height": 788}
+
+    grid = [_calculate_tile_rect(i, 2, 2, 1000, 800, x=10, y=20, tile_gap=6) for i in range(4)]
+    assert grid[0]["x"] == 16
+    assert grid[0]["y"] == 26
+    assert grid[1]["x"] - (grid[0]["x"] + grid[0]["width"]) == 6
+    assert grid[1]["x"] + grid[1]["width"] == 1004
+    assert grid[2]["y"] - (grid[0]["y"] + grid[0]["height"]) == 6
+    assert grid[2]["y"] + grid[2]["height"] == 814
+    assert grid[3]["x"] == grid[1]["x"]
+    assert grid[3]["y"] == grid[2]["y"]
+    print(None)
 
 
 def _run_layout_module(body):
@@ -1016,8 +1029,8 @@ console.log(JSON.stringify({
 }));
 """.replace("ANCHOR_MAXIMIZED", str(anchor_maximized)).replace("PEER_MAXIMIZED", str(peer_maximized)).replace("MASK", str(mask)),
     )
-    left = {"x": 0, "y": 24, "width": 1000, "height": 1000}
-    right = {"x": 1000, "y": 24, "width": 1000, "height": 1000}
+    left = {"x": 6, "y": 30, "width": 991, "height": 988}
+    right = {"x": 1003, "y": 30, "width": 991, "height": 988}
     if legacy:
         # Alt combos anchor the focused window (ID 2) in the first cell, then rotate.
         assert result["first"] == [left, right]

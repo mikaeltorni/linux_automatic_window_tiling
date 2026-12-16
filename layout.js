@@ -157,28 +157,50 @@ export function minimumSizeAfterPlacement(frame, tile, minimumSize) {
 }
 
 /**
+ * Return the usable pixel gap for a grid, or zero when disabled or too large for the work area.
+ * Parameters: rows - grid row count; columns - grid column count; workArea - usable rectangle; tileGap - requested gap in pixels.
+ * Returns: non-negative integer gap that leaves positive tile dimensions.
+ */
+function effectiveTileGap(rows, columns, workArea, tileGap = 0) {
+  console.log('effectiveTileGap parameters', { rows, columns, workArea, tileGap });
+  let result = 0;
+  if (Number.isFinite(tileGap) && isPositive(tileGap)) {
+    const candidate = Math.floor(tileGap);
+    if (workArea.width - (columns + 1) * candidate >= columns
+      && workArea.height - (rows + 1) * candidate >= rows) {
+      result = candidate;
+    }
+  }
+  console.log(result);
+  return result;
+}
+
+/**
  * Check whether every window can occupy a cell with the observed size limits.
- * Parameters: grid - candidate dimensions; windowCount - windows to place; workArea - usable rectangle; minimumSize - observed size lower bounds.
+ * Parameters: grid - candidate dimensions; windowCount - windows to place; workArea - usable rectangle; minimumSize - observed size lower bounds; tileGap - optional gap in pixels.
  * Returns: whether the grid has enough cells of sufficient size.
  */
-function gridFitsWindowSize(grid, windowCount, workArea, minimumSize) {
-  console.log('gridFitsWindowSize parameters', { grid, windowCount, workArea, minimumSize });
+function gridFitsWindowSize(grid, windowCount, workArea, minimumSize, tileGap = 0) {
+  console.log('gridFitsWindowSize parameters', { grid, windowCount, workArea, minimumSize, tileGap });
+  const gap = effectiveTileGap(grid.rows, grid.columns, workArea, tileGap);
+  const availableWidth = workArea.width - (grid.columns + 1) * gap;
+  const availableHeight = workArea.height - (grid.rows + 1) * gap;
   const result = grid.rows > 0 && grid.columns > 0
     && grid.rows * grid.columns >= windowCount
-    && Math.floor(workArea.width / grid.columns) >= minimumSize.width
-    && Math.floor(workArea.height / grid.rows) >= minimumSize.height;
+    && Math.floor(availableWidth / grid.columns) >= minimumSize.width
+    && Math.floor(availableHeight / grid.rows) >= minimumSize.height;
   console.log(result);
   return result;
 }
 
 /**
  * Retain the preferred density while making cells fit observed client limits.
- * Parameters: windowCount - windows to place; workArea - usable rectangle; grid - preferred dimensions; minimumSize - observed size lower bounds.
+ * Parameters: windowCount - windows to place; workArea - usable rectangle; grid - preferred dimensions; minimumSize - observed size lower bounds; tileGap - optional gap in pixels.
  * Returns: feasible grid dimensions, or null when the windows cannot all fit.
  */
-export function constrainGridToWindowSize(windowCount, workArea, grid, minimumSize) {
-  console.log('constrainGridToWindowSize parameters', { windowCount, workArea, grid, minimumSize });
-  if (gridFitsWindowSize(grid, windowCount, workArea, minimumSize)) {
+export function constrainGridToWindowSize(windowCount, workArea, grid, minimumSize, tileGap = 0) {
+  console.log('constrainGridToWindowSize parameters', { windowCount, workArea, grid, minimumSize, tileGap });
+  if (gridFitsWindowSize(grid, windowCount, workArea, minimumSize, tileGap)) {
     console.log(grid);
     return grid;
   }
@@ -193,38 +215,40 @@ export function constrainGridToWindowSize(windowCount, workArea, grid, minimumSi
     columns = Math.ceil(windowCount / rows);
   }
   const candidate = { rows, columns };
-  const result = gridFitsWindowSize(candidate, windowCount, workArea, minimumSize) ? candidate : null;
+  const result = gridFitsWindowSize(candidate, windowCount, workArea, minimumSize, tileGap) ? candidate : null;
   console.log(result);
   return result;
 }
 
 /**
- * Compute the full grid cell assigned to one tiled window.
+ * Compute the grid cell assigned to one tiled window, optionally inset by a uniform gap.
  *
  * Integer boundaries are calculated from the work-area edges so adjacent
- * cells cover the complete area without rounding gaps.
+ * cells have exact spacing without rounding drift.
  *
- * @param {number} index - Zero-based window index.
- * @param {number} rows - Number of grid rows.
- * @param {number} columns - Number of grid columns.
- * @param {{x: number, y: number, width: number, height: number}} workArea -
- *   Available work area in physical pixels.
- * @returns {{x: number, y: number, width: number, height: number}} Tile bounds.
+ * Parameters: index - zero-based cell index; rows - number of grid rows; columns - number of grid columns; workArea - available work area in physical pixels; tileGap - optional pixel gap between adjacent tiles and monitor edges.
+ * Returns: tile bounds rectangle with x, y, width and height.
  */
-export function calculateTileRect(index, rows, columns, workArea) {
+export function calculateTileRect(index, rows, columns, workArea, tileGap = 0) {
+  console.log('calculateTileRect parameters', { index, rows, columns, workArea, tileGap });
   const row = Math.floor(index / columns);
   const column = index % columns;
-  const x1 = workArea.x + Math.floor(column * workArea.width / columns);
-  const x2 = workArea.x + Math.floor((column + 1) * workArea.width / columns);
-  const y1 = workArea.y + Math.floor(row * workArea.height / rows);
-  const y2 = workArea.y + Math.floor((row + 1) * workArea.height / rows);
+  const gap = effectiveTileGap(rows, columns, workArea, tileGap);
+  const availableWidth = workArea.width - (columns + 1) * gap;
+  const availableHeight = workArea.height - (rows + 1) * gap;
+  const x1 = workArea.x + gap * (column + 1) + Math.floor(column * availableWidth / columns);
+  const x2 = workArea.x + gap * (column + 1) + Math.floor((column + 1) * availableWidth / columns);
+  const y1 = workArea.y + gap * (row + 1) + Math.floor(row * availableHeight / rows);
+  const y2 = workArea.y + gap * (row + 1) + Math.floor((row + 1) * availableHeight / rows);
 
-  return {
+  const result = {
     x: x1,
     y: y1,
     width: x2 - x1,
     height: y2 - y1,
   };
+  console.log(result);
+  return result;
 }
 
 /**
@@ -244,13 +268,13 @@ const TILE_MATCH_MINIMUM_TOLERANCE = 24;
  * cell rectangle, so windows that only approximate the requested size (size
  * increments, minimum sizes) still count as tiled.
  *
- * Parameters: frame - window bounds; cellCount - occupied cells; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index.
+ * Parameters: frame - window bounds; cellCount - occupied cells; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index; tileGap - optional pixel gap.
  * Returns: matched cell index or -1.
  */
-function findTileCell(frame, cellCount, rows, columns, workArea, cellIndex = index => index) {
-  print(`findTileCell parameters frame=${frame} cellCount=${cellCount} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex}`);
+function findTileCell(frame, cellCount, rows, columns, workArea, cellIndex = index => index, tileGap = 0) {
+  print(`findTileCell parameters frame=${frame} cellCount=${cellCount} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex} tileGap=${tileGap}`);
   for (let cell = 0; cell < cellCount; cell++) {
-    const tile = calculateTileRect(cellIndex(cell), rows, columns, workArea);
+    const tile = calculateTileRect(cellIndex(cell), rows, columns, workArea, tileGap);
     const toleranceX = Math.max(TILE_MATCH_MINIMUM_TOLERANCE, tile.width * TILE_MATCH_RELATIVE_TOLERANCE);
     const toleranceY = Math.max(TILE_MATCH_MINIMUM_TOLERANCE, tile.height * TILE_MATCH_RELATIVE_TOLERANCE);
 
@@ -272,11 +296,11 @@ function findTileCell(frame, cellCount, rows, columns, workArea, cellIndex = ind
 /**
  * Detect the cell order of windows that are already tiled into the grid.
  *
- * Parameters: frames - current window bounds; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index.
+ * Parameters: frames - current window bounds; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index; tileGap - optional pixel gap.
  * Returns: window indices in cell order, or null for an unmatched grid.
  */
-export function detectTiledOrder(frames, rows, columns, workArea, cellIndex = index => index) {
-  print(`detectTiledOrder parameters frames=${frames} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex}`);
+export function detectTiledOrder(frames, rows, columns, workArea, cellIndex = index => index, tileGap = 0) {
+  print(`detectTiledOrder parameters frames=${frames} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex} tileGap=${tileGap}`);
   const count = frames.length;
   if (count === 0 || rows * columns < count) {
     print(null);
@@ -292,7 +316,7 @@ export function detectTiledOrder(frames, rows, columns, workArea, cellIndex = in
       return null;
     }
 
-    const cell = findTileCell(frame, count, rows, columns, workArea, cellIndex);
+    const cell = findTileCell(frame, count, rows, columns, workArea, cellIndex, tileGap);
     if (cell < 0 || order[cell] !== -1) {
       print(null);
       return null;
