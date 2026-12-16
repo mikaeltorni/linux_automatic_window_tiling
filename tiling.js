@@ -27,9 +27,10 @@ export class WindowTiler {
    *   sortByWindowId - always place windows in window-ID order, top-left to
    *   top-right, skipping the focus-first reorder and the repeat-press rotation;
    *   use the permanent ACC ID, then a title number, then stable sequence.
+   *   Background requests default to the same order as plain Super+T.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = false) {
+  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = background) {
     print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId}`);
     const anchor = isTileAnchor(anchorWindow) ? anchorWindow : null;
     if (!anchor && (background || applicationId !== null)) {
