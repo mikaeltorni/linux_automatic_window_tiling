@@ -411,27 +411,33 @@ exec "$@"
     print(None)
 
 
-def test_tiling_releases_only_conflicting_terminal_accelerator(installer_environment):
-    """Keep independent terminal bindings and skip cleanup for remapped tiling.
+@pytest.mark.parametrize("current, expected", [
+    ("['<Primary><Alt>t']", "[]"),
+    ("['<Alt><Control>t', '<Ctrl><Mod1>t', '<Alt><Super>t', '<Super>Return']", "['<Super>Return']"),
+    ("@as []", None),
+    ("['<Shift><Control><Alt>t']", None),
+])
+def test_default_terminal_shortcut_cleanup(installer_environment, current, expected):
+    """Disable terminal T shortcuts only for the default tiling shortcut family.
 
-    Parameters: installer_environment - isolated desktop and installer.
+    Parameters: installer_environment - isolated desktop; current - terminal keys; expected - replacement or no write.
     Returns: None.
     """
-    print(f"installer_environment={installer_environment}")
+    print(f"installer_environment={installer_environment}, current={current}, expected={expected}")
     _, _, effects, env = installer_environment
     stub = Path(env["AWT_TEST_HELPER"]).with_name("gsettings")
     schema = "org.gnome.settings-daemon.plugins.media-keys"
     stub.write_text(stub.read_text() + f"""
 if [[ "$*" == "get {schema} terminal" ]]; then
-    echo "['<Primary><Alt>t', '<Alt><Super>t', '<Super>Return']"
+    echo "{current}"
 fi
 """)
-    for binding in ("<Super>y", "<Super>t"):
+    for arguments in (["--binding", "<Super>y", "--select", "keybinding"], ["--default"]):
         effects.write_text("")
-        result = run_installer(installer_environment, ["--binding", binding, "--select", "keybinding"])
+        result = run_installer(installer_environment, arguments)
         assert result.returncode == 0, result.stderr
         writes = [line.strip() for line in effects.read_text().splitlines()
                   if line.startswith(f"set\t{schema}\tterminal\t")]
-        expected = [f"set\t{schema}\tterminal\t['<Primary><Alt>t', '<Super>Return']"]
-        assert writes == (expected if binding == "<Super>t" else []), binding
+        change = arguments == ["--default"] and expected is not None
+        assert writes == ([f"set\t{schema}\tterminal\t{expected}"] if change else []), arguments
     print(None)
