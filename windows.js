@@ -5,6 +5,7 @@
  * transitions needed before and after a window is moved into a tile.
  */
 
+import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import { isPositive } from './layout.js';
@@ -27,9 +28,8 @@ function isHiddenAccWindow(win) {
 /**
  * Extract the numeric window ID displayed in a window title.
  *
- * ACC agent terminals carry their session ID as a bare number in the title
- * (for example "CX3-2 399"); the trailing " ·N" worktree-count badge is not
- * an all-digit token and is skipped, so the last standalone number wins.
+ * For windows without a matched ACC overlay, use the last standalone number
+ * (for example 399 in "CX3-2 399"). A trailing " ·N" badge is skipped.
  * Parameters: win - window whose title is read.
  * Returns: the parsed title ID, or null when the title has no bare number.
  */
@@ -49,30 +49,106 @@ export function getWindowTitleId(win) {
 }
 
 /**
- * Order two windows by their title ID, lowest first.
- *
- * Windows whose title carries a numeric ID sort before ID-less windows, each
- * group ascending (IDs numerically, then stable sequence); ties and ID-less
- * pairs fall back to the stable sequence so the order stays deterministic.
- * Parameters: left - first window; right - second window.
- * Returns: a negative, zero or positive comparison result.
+ * Read Mutter's hexadecimal X11 identifier, ignoring native Wayland descriptions.
+ * Parameters: win - candidate Meta.Window.
+ * Returns: numeric XID or null when the window has no X11 description.
  */
-export function compareWindowsByTitleId(left, right) {
-  print(`compareWindowsByTitleId parameters left=${left} right=${right}`);
-  const leftId = getWindowTitleId(left);
-  const rightId = getWindowTitleId(right);
-  let result;
-  if (leftId !== null && rightId !== null && leftId !== rightId) {
-    result = leftId - rightId;
-  } else if (leftId !== null && rightId === null) {
-    result = -1;
-  } else if (leftId === null && rightId !== null) {
-    result = 1;
-  } else {
-    result = left.get_stable_sequence() - right.get_stable_sequence();
+export function getWindowXid(win) {
+  print(`getWindowXid parameters win=${win}`);
+  const description = win?.get_description?.();
+  const result = /^0x[0-9a-f]+$/i.test(description) ? Number(description) : null;
+  print(result);
+  return result;
+}
+
+/**
+ * Decode one optional ACC window index.
+ * Parameters: filename - published JSON file name relative to the tracker state directory.
+ * Returns: window records, or an empty array when the index is unavailable.
+ */
+function readAccWindows(filename) {
+  print(`readAccWindows parameters filename=${filename}`);
+  let rows = [];
+  try {
+    const directory = GLib.getenv('CODEX_AGENT_TRACKER_STATE_DIR') ||
+      GLib.build_filenamev([GLib.get_user_state_dir(), 'codex-agent-tracker']);
+    const [ok, bytes] = GLib.file_get_contents(GLib.build_filenamev([directory, filename]));
+    const data = ok ? JSON.parse(new TextDecoder().decode(bytes)) : null;
+    if (Array.isArray(data?.windows)) {
+      rows = data.windows;
+    }
+  } catch {
+    // Missing or malformed tracker state leaves title-based sorting available.
+  }
+  print(rows);
+  return rows;
+}
+
+/**
+ * Accept numbered ACC notes, including the first permanent ID of zero.
+ * Parameters: row - decoded permanent ID record.
+ * Returns: whether the record identifies a numbered note.
+ */
+function isAccDisplayRow(row) {
+  print(`isAccDisplayRow parameters row=${row}`);
+  const result = typeof row?.note_id === 'string' && row.note_id.length > 0 &&
+    Number.isSafeInteger(row.display_id) && row.display_id >= 0;
+  print(result);
+  return result;
+}
+
+/**
+ * Check the current outline against the numbered notes for this request.
+ * Parameters: row - decoded outline; desktop - target workspace index; byNote - permanent IDs.
+ * Returns: whether this outline maps a live workspace XID to a known note.
+ */
+function isAccOutlineRow(row, desktop, byNote) {
+  print(`isAccOutlineRow parameters row=${row} desktop=${desktop} byNote=${byNote}`);
+  const result = row?.desktop === desktop && byNote.has(row?.note_id) && isValidWindowId(row.x11_id);
+  print(result);
+  return result;
+}
+
+/**
+ * Match permanent corner IDs to X11 windows through ACC's shared note identity.
+ * Parameters: desktop - target workspace index.
+ * Returns: map from XIDs to permanent IDs for one shortcut invocation.
+ */
+function readAccDisplayIds(desktop) {
+  print(`readAccDisplayIds parameters desktop=${desktop}`);
+  const byNote = new Map();
+  for (const row of readAccWindows('cli_window_ids.json')) {
+    // Only the outline index is republished when a window changes workspace.
+    if (isAccDisplayRow(row)) {
+      byNote.set(row.note_id, row.display_id);
+    }
+  }
+  const result = new Map();
+  if (byNote.size) {
+    for (const row of readAccWindows('outline_window_index.json')) {
+      if (isAccOutlineRow(row, desktop, byNote)) {
+        result.set(row.x11_id, byNote.get(row.note_id));
+      }
+    }
   }
   print(result);
   return result;
+}
+
+/**
+ * Sort in place using permanent ACC IDs, then title numbers where no overlay matches.
+ * Parameters: windows - eligible windows; workspace - their GNOME workspace.
+ * Returns: undefined after sorting, with stable sequence breaking ties and ordering ID-less windows.
+ */
+export function sortWindowsById(windows, workspace) {
+  print(`sortWindowsById parameters windows=${windows} workspace=${workspace}`);
+  const displayIds = readAccDisplayIds(workspace.index?.());
+  const ids = new Map(windows.map(win => [
+    win, displayIds.get(getWindowXid(win)) ?? getWindowTitleId(win) ?? Infinity,
+  ]));
+  windows.sort((left, right) => ids.get(left) - ids.get(right) ||
+    left.get_stable_sequence() - right.get_stable_sequence());
+  print(undefined);
 }
 
 /**
@@ -106,11 +182,11 @@ export function isApplicationWorkspace(workspace, applicationId) {
  * Returns: original identifiers paired with converted numbers or NaN for malformed syntax.
  */
 export function parseWindowIds(windowIds) {
-  console.log('parseWindowIds parameters', { windowIds });
+  print(`parseWindowIds parameters windowIds=${windowIds}`);
   const result = windowIds.map(raw => ({
     raw, id: /^(?:0x[0-9a-f]+|[0-9]+)$/i.test(raw) ? Number(raw) : NaN,
   }));
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -120,9 +196,9 @@ export function parseWindowIds(windowIds) {
  * Returns: whether the identifier can select a window.
  */
 export function isValidWindowId(id) {
-  console.log('isValidWindowId parameters', { id });
+  print(`isValidWindowId parameters id=${id}`);
   const result = Number.isSafeInteger(id) && isPositive(id);
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -158,16 +234,19 @@ export function setWindowMaximizeFlags(win, flags, enabled) {
  *
  * Windows that skip the taskbar (panels, docks, notifications) are ignored.
  *
- * @returns {Meta.Window|null} The focused taskbar window, or null when there is
- *   no focus or it should be skipped.
+ * Parameters: none.
+ * Returns: the focused taskbar window or null.
  */
 export function getFocusWindow() {
+  print('getFocusWindow parameters=none');
   const win = global.display.focus_window;
   const skipTaskbar = typeof win?.is_skip_taskbar === 'function'
     ? win.is_skip_taskbar()
     : win?.skip_taskbar;
 
-  return win && !skipTaskbar ? win : null;
+  const result = win && !skipTaskbar ? win : null;
+  print(result);
+  return result;
 }
 
 /**
@@ -212,11 +291,12 @@ function canTileWindow(win) {
  * groups related terminals via {@link getTileGroupKey} instead of collapsing
  * those classes here, so dock/task-switcher icons stay distinct.
  *
- * @param {Meta.Window} win - Window to identify.
- * @returns {string|null} A lowercased `source:value` identifier, or null when no
+ * Parameters: win - window to identify.
+ * Returns: a lowercased `source:value` identifier, or null when no
  *   identity could be determined.
  */
 export function getWindowApplicationId(win) {
+  print(`getWindowApplicationId parameters win=${win}`);
   const identityMethods = [
     ['gtk-application-id', 'get_gtk_application_id'],
     ['sandboxed-app-id', 'get_sandboxed_app_id'],
@@ -226,15 +306,19 @@ export function getWindowApplicationId(win) {
   for (const [prefix, method] of identityMethods) {
     const value = typeof win[method] === 'function' ? win[method]() : null;
     if (typeof value === 'string' && value.trim()) {
-      return `${prefix}:${value.trim().toLowerCase()}`;
+      const result = `${prefix}:${value.trim().toLowerCase()}`;
+      print(result);
+      return result;
     }
   }
 
   const app = Shell.WindowTracker.get_default().get_window_app(win);
   const appId = app ? app.get_id() : null;
-  return typeof appId === 'string' && appId.trim()
+  const result = typeof appId === 'string' && appId.trim()
     ? `app:${appId.trim().toLowerCase()}`
     : null;
+  print(result);
+  return result;
 }
 
 /**
@@ -250,25 +334,30 @@ export function getWindowApplicationId(win) {
  * enumeration of launcher keys, so new agent brands co-tile without extension
  * changes. Icons remain distinct because real WM_CLASS values are unchanged.
  *
- * @param {string|null|undefined} applicationId - Identifier from
+ * Parameters: applicationId - identifier from
  *   {@link getWindowApplicationId}, or a bare application name.
- * @returns {string|null} Group key used for tile-candidate and preferred-width
+ * Returns: group key used for tile-candidate and preferred-width
  *   matching, or null when the input is not a usable string.
  */
 export function getTileGroupKey(applicationId) {
+  print(`getTileGroupKey parameters applicationId=${applicationId}`);
   if (typeof applicationId !== 'string' || !applicationId.trim()) {
+    print(null);
     return null;
   }
   const name = applicationId.includes(':')
     ? applicationId.slice(applicationId.indexOf(':') + 1).trim()
     : applicationId.trim();
   if (!name) {
+    print(null);
     return null;
   }
   // Kitty terminals (plain + per-provider model icons launched as kitty-agent-*).
   if (name === 'kitty' || name.startsWith('kitty-')) {
+    print('kitty');
     return 'kitty';
   }
+  print(name);
   return name;
 }
 
@@ -413,14 +502,15 @@ export function restoreWindowState(win, state) {
  * Prefers the workspace-scoped API and falls back to the global variant when
  * the former is unavailable.
  *
- * @param {Meta.Window} win - Window to raise.
- * @param {Meta.Workspace} workspace - Workspace context for the raise.
- * @returns {void}
+ * Parameters: win - window to raise; workspace - context for the raise.
+ * Returns: undefined after the raise attempt.
  */
 export function raiseWindow(win, workspace) {
+  print(`raiseWindow parameters win=${win} workspace=${workspace}`);
   if (typeof win.raise_and_make_recent_on_workspace === 'function') {
     win.raise_and_make_recent_on_workspace(workspace);
   } else if (typeof win.raise_and_make_recent === 'function') {
     win.raise_and_make_recent();
   }
+  print(undefined);
 }

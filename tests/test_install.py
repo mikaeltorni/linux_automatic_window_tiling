@@ -593,7 +593,7 @@ def test_get_application_preferred_width_matches_identifier_suffix():
         ]
     )
     result = _run_javascript(
-        functions,
+        GJS_PRINT_SHIM + functions,
         """
 const matchers = [{ match: 'kitty', preferredWidth: 1300 }];
 console.log(JSON.stringify({
