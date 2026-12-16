@@ -2,7 +2,7 @@
 
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
-import { captureWindowState, compareWindowsByTitleId, getFocusWindow, getTileGroupKey, getWindowApplicationId, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState } from './windows.js';
+import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
@@ -26,8 +26,7 @@ export class WindowTiler {
    *   includeMinimized - opt in to restoring and tiling minimized windows;
    *   sortByWindowId - always place windows in window-ID order, top-left to
    *   top-right, skipping the focus-first reorder and the repeat-press rotation;
-   *   the ID is the trailing number in the window title (falling back to the
-   *   stable sequence when the title has no bare number).
+   *   use the permanent ACC ID, then a title number, then stable sequence.
    * Returns: undefined after placement, rejection or an ignored request.
    */
   tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = false) {
@@ -47,15 +46,16 @@ export class WindowTiler {
       const monitorIndex = anchor?.get_monitor() ?? global.display.get_current_monitor();
       const workArea = workspace.get_work_area_for_monitor(monitorIndex);
       const windows = workspace.list_windows()
-        .filter(win => isTileCandidate(win, workspace, monitorIndex, applicationId, includeMinimized))
-        .sort((left, right) => sortByWindowId
-          ? compareWindowsByTitleId(left, right)
-          : left.get_stable_sequence() - right.get_stable_sequence());
-
-      const focusedIndex = windows.indexOf(anchor);
-      if (!sortByWindowId && focusedIndex > 0) {
-        windows.splice(focusedIndex, 1);
-        windows.unshift(anchor);
+        .filter(win => isTileCandidate(win, workspace, monitorIndex, applicationId, includeMinimized));
+      if (sortByWindowId) {
+        sortWindowsById(windows, workspace);
+      } else {
+        windows.sort((left, right) => left.get_stable_sequence() - right.get_stable_sequence());
+        const focusedIndex = windows.indexOf(anchor);
+        if (focusedIndex > 0) {
+          windows.splice(focusedIndex, 1);
+          windows.unshift(anchor);
+        }
       }
       if (!canTileWorkArea(windows.length, workArea)) {
         console.log(LOG_PREFIX + ':', `nothing to tile (windows=${windows.length} workArea=${workArea.width}x${workArea.height})`);
@@ -125,12 +125,9 @@ export class WindowTiler {
         console.warn(LOG_PREFIX + ':', `invalid window id for background tiling: ${windowId}`);
         continue;
       }
-      // Mutter exposes X11 IDs in get_description() as "0x..."; Wayland
-      // descriptions use a different format and cannot match these IDs.
       const anchor = actors
         .map(actor => actor.get_meta_window())
-        .find(win => win && typeof win.get_description === 'function' &&
-          /^0x[0-9a-f]+$/i.test(win.get_description()) && Number(win.get_description()) === xid);
+        .find(win => getWindowXid(win) === xid);
       const applicationId = anchor ? getWindowApplicationId(anchor) : null;
       const workspace = anchor?.get_workspace();
       if (!isTileAnchor(anchor) || !isApplicationWorkspace(workspace, applicationId)) {

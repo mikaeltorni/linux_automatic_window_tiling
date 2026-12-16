@@ -382,3 +382,78 @@ process.stdout.write(JSON.stringify({ sorted, legacy }));
         { "x": 0, "y": 30, "width": 1000, "height": 1000 },
     ]
     print(None)
+
+
+def test_super_t_sorts_acc_badges_independently_of_titles_and_focus():
+    """Match the four ACC overlays to X11 windows across repeated plain and Alt presses.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = BASE_STUBS + r'''
+const settings = { get_strv: () => ['kitty:1300'], get_int: () => 0 };
+Extension.prototype.getSettings = () => settings;
+const area = { x: 0, y: 2160, width: 3840, height: 2112 };
+const workspace = { index: () => 4, get_work_area_for_monitor: () => area, list_windows: () => windows };
+const titles = ['Investigate large commit delta', 'Improve review UI', 'Task categorization', 'Fix persistence ·2'];
+const windows = titles.map((title, i) => ({
+  frame: { x: 10, y: 2200, width: 300, height: 300 },
+  get_description: () => '0x' + (100 + i).toString(16),
+  get_title: () => titles[i], get_wm_class: () => 'kitty-acc-agent-codex',
+  get_monitor: () => 1, get_workspace: () => workspace,
+  get_stable_sequence: () => i + 1, get_window_type: () => Meta.WindowType.NORMAL,
+  get_frame_rect: () => ({ ...windows[i].frame }),
+  move_resize_frame: (user, x, y, width, height) => { windows[i].frame = { x, y, width, height }; },
+}));
+global.display = { focus_window: windows[0] };
+global.workspace_manager = { get_active_workspace: () => workspace };
+const ids = [420, 403, 400, 421];
+const overlay = ids.map((display_id, i) => ({ note_id: 'n' + i, display_id, desktop: 4 }));
+const outline = ids.map((_, i) => ({ note_id: 'n' + i, number: i + 1, x11_id: 100 + i, desktop: 4 }));
+const files = {
+  '/tracker/cli_window_ids.json': JSON.stringify({ windows: [...overlay].reverse() }),
+  '/tracker/outline_window_index.json': JSON.stringify({ windows: outline }),
+};
+const GLib = {
+  getenv: key => key === 'CODEX_AGENT_TRACKER_STATE_DIR' ? '/tracker' : null,
+  build_filenamev: parts => parts.join('/'),
+  file_get_contents: path => [true, new TextEncoder().encode(files[path])],
+};
+'''
+    invocation = r'''
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+const press = mask => {
+  handlers.get('tile-focused-application-windows')(global.display, null, { get_mask: () => mask });
+  return windows.map(({frame}, i) => [frame.y, frame.x, ids[i]])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(row => row[2]);
+};
+const first = press(64);
+global.display.focus_window = windows[3];
+titles[3] = 'Issue 1';
+const repeat = press(64);
+const alt = press(72);
+const restored = press(64);
+overlay[0].display_id = 0;
+// ACC republishes the outline on workspace changes. The permanent list can lag.
+overlay[1].desktop = 2;
+outline[2].desktop = 2;
+outline.push({ note_id: 'invalid', x11_id: 103, desktop: 4 });
+overlay.push({ note_id: 'invalid', display_id: -1 });
+files['/tracker/outline_window_index.json'] = JSON.stringify({ windows: outline });
+files['/tracker/cli_window_ids.json'] = JSON.stringify({ windows: overlay });
+const refreshed = press(64);
+files['/tracker/cli_window_ids.json'] = '{';
+const fallback = press(64);
+extension.disable();
+process.stdout.write(JSON.stringify({first, repeat, alt, restored, refreshed, fallback}));
+'''
+    result = run_extension(stubs, invocation)
+    assert result["first"] == [400, 403, 420, 421]
+    assert result["repeat"] == result["restored"] == [400, 403, 420, 421]
+    assert result["alt"] == [403, 420, 421, 400]
+    # The first window now has ID zero. Only the stale outline loses its match.
+    assert result["refreshed"] == [420, 403, 421, 400]
+    assert result["fallback"] == [421, 420, 403, 400]
+    print(None)
