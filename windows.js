@@ -106,11 +106,11 @@ export function isApplicationWorkspace(workspace, applicationId) {
  * Returns: original identifiers paired with converted numbers or NaN for malformed syntax.
  */
 export function parseWindowIds(windowIds) {
-  console.log('parseWindowIds parameters', { windowIds });
+  print(`parseWindowIds parameters windowIds=${windowIds}`);
   const result = windowIds.map(raw => ({
     raw, id: /^(?:0x[0-9a-f]+|[0-9]+)$/i.test(raw) ? Number(raw) : NaN,
   }));
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -120,9 +120,9 @@ export function parseWindowIds(windowIds) {
  * Returns: whether the identifier can select a window.
  */
 export function isValidWindowId(id) {
-  console.log('isValidWindowId parameters', { id });
+  print(`isValidWindowId parameters id=${id}`);
   const result = Number.isSafeInteger(id) && isPositive(id);
-  console.log(result);
+  print(result);
   return result;
 }
 
@@ -158,16 +158,19 @@ export function setWindowMaximizeFlags(win, flags, enabled) {
  *
  * Windows that skip the taskbar (panels, docks, notifications) are ignored.
  *
- * @returns {Meta.Window|null} The focused taskbar window, or null when there is
- *   no focus or it should be skipped.
+ * Parameters: none.
+ * Returns: the focused taskbar window or null.
  */
 export function getFocusWindow() {
+  print('getFocusWindow parameters=none');
   const win = global.display.focus_window;
   const skipTaskbar = typeof win?.is_skip_taskbar === 'function'
     ? win.is_skip_taskbar()
     : win?.skip_taskbar;
 
-  return win && !skipTaskbar ? win : null;
+  const result = win && !skipTaskbar ? win : null;
+  print(result);
+  return result;
 }
 
 /**
@@ -212,11 +215,12 @@ function canTileWindow(win) {
  * groups related terminals via {@link getTileGroupKey} instead of collapsing
  * those classes here, so dock/task-switcher icons stay distinct.
  *
- * @param {Meta.Window} win - Window to identify.
- * @returns {string|null} A lowercased `source:value` identifier, or null when no
+ * Parameters: win - window to identify.
+ * Returns: a lowercased `source:value` identifier, or null when no
  *   identity could be determined.
  */
 export function getWindowApplicationId(win) {
+  print(`getWindowApplicationId parameters win=${win}`);
   const identityMethods = [
     ['gtk-application-id', 'get_gtk_application_id'],
     ['sandboxed-app-id', 'get_sandboxed_app_id'],
@@ -226,15 +230,19 @@ export function getWindowApplicationId(win) {
   for (const [prefix, method] of identityMethods) {
     const value = typeof win[method] === 'function' ? win[method]() : null;
     if (typeof value === 'string' && value.trim()) {
-      return `${prefix}:${value.trim().toLowerCase()}`;
+      const result = `${prefix}:${value.trim().toLowerCase()}`;
+      print(result);
+      return result;
     }
   }
 
   const app = Shell.WindowTracker.get_default().get_window_app(win);
   const appId = app ? app.get_id() : null;
-  return typeof appId === 'string' && appId.trim()
+  const result = typeof appId === 'string' && appId.trim()
     ? `app:${appId.trim().toLowerCase()}`
     : null;
+  print(result);
+  return result;
 }
 
 /**
@@ -250,25 +258,30 @@ export function getWindowApplicationId(win) {
  * enumeration of launcher keys, so new agent brands co-tile without extension
  * changes. Icons remain distinct because real WM_CLASS values are unchanged.
  *
- * @param {string|null|undefined} applicationId - Identifier from
+ * Parameters: applicationId - identifier from
  *   {@link getWindowApplicationId}, or a bare application name.
- * @returns {string|null} Group key used for tile-candidate and preferred-width
+ * Returns: group key used for tile-candidate and preferred-width
  *   matching, or null when the input is not a usable string.
  */
 export function getTileGroupKey(applicationId) {
+  print(`getTileGroupKey parameters applicationId=${applicationId}`);
   if (typeof applicationId !== 'string' || !applicationId.trim()) {
+    print(null);
     return null;
   }
   const name = applicationId.includes(':')
     ? applicationId.slice(applicationId.indexOf(':') + 1).trim()
     : applicationId.trim();
   if (!name) {
+    print(null);
     return null;
   }
   // Kitty terminals (plain + per-provider model icons launched as kitty-agent-*).
   if (name === 'kitty' || name.startsWith('kitty-')) {
+    print('kitty');
     return 'kitty';
   }
+  print(name);
   return name;
 }
 
@@ -413,14 +426,15 @@ export function restoreWindowState(win, state) {
  * Prefers the workspace-scoped API and falls back to the global variant when
  * the former is unavailable.
  *
- * @param {Meta.Window} win - Window to raise.
- * @param {Meta.Workspace} workspace - Workspace context for the raise.
- * @returns {void}
+ * Parameters: win - window to raise; workspace - context for the raise.
+ * Returns: undefined after the raise attempt.
  */
 export function raiseWindow(win, workspace) {
+  print(`raiseWindow parameters win=${win} workspace=${workspace}`);
   if (typeof win.raise_and_make_recent_on_workspace === 'function') {
     win.raise_and_make_recent_on_workspace(workspace);
   } else if (typeof win.raise_and_make_recent === 'function') {
     win.raise_and_make_recent();
   }
+  print(undefined);
 }
