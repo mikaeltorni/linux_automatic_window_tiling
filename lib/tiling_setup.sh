@@ -211,6 +211,38 @@ awt_install_standalone() {
   return 0
 }
 
+# Match either modifier order in a GNOME accelerator list.
+AWT_ALT_T_PATTERN='(^| )(<super><(alt|mod1)>|<(alt|mod1)><super>)t( |$)'
+
+# Release the tiling shortcut from GNOME's terminal launcher without resetting other keys.
+# Parameters: none. Returns: zero if absent or unchanged, otherwise the write status.
+awt_release_terminal_shortcut() {
+  printf 'awt_release_terminal_shortcut parameters=none\n' >&2
+  local schema=org.gnome.settings-daemon.plugins.media-keys current item result=0
+  local conflict=0 separator="', '"
+  local -a retained=()
+  if current="$(run_as_target gsettings get "$schema" terminal 2>/dev/null)" &&
+     [[ "$current" == "['"*"']" ]]; then
+    # GNOME prints accelerator names as a flat array of quoted strings.
+    current="${current:2:-2}"
+    while :; do
+      item="${current%%"$separator"*}"
+      if [[ "${item,,}" =~ $AWT_ALT_T_PATTERN ]]; then
+        conflict=1
+      else
+        retained+=("$item")
+      fi
+      [[ "$current" != "$item" ]] || break
+      current="${current#*"$separator"}"
+    done
+    if (( conflict )); then
+      run_as_target gsettings set "$schema" terminal "$(gsettings_array "${retained[@]}")" || result=$?
+    fi
+  fi
+  printf 'awt_release_terminal_shortcut return=%s\n' "$result" >&2
+  return "$result"
+}
+
 # Write the chosen accelerator, its Ctrl variant and its Alt variant for one tiling scope.
 #
 # The Ctrl variant opts into including minimized windows. The Alt variant is the
@@ -244,7 +276,12 @@ awt_set_tiling_accelerators() {
       [[ "$has_ctrl" -eq 0 ]] && accelerators+=("<Control>$alt_accelerator")
     fi
   fi
-  awt_set_strv "$key" "${accelerators[@]}" || result=$?
+  if [[ "${accelerators[*],,}" =~ $AWT_ALT_T_PATTERN ]]; then
+    awt_release_terminal_shortcut || result=$?
+  fi
+  if (( result == 0 )); then
+    awt_set_strv "$key" "${accelerators[@]}" || result=$?
+  fi
   printf 'awt_set_tiling_accelerators return=%s\n' "$result" >&2
   return "$result"
 }

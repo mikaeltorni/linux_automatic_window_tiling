@@ -409,3 +409,29 @@ exec "$@"
     assert (home / ".local/share/gnome-shell/extensions/automatic-window-tiling@local/extension.js").exists()
     assert not (root_home / ".local/share/gnome-shell/extensions").exists()
     print(None)
+
+
+def test_tiling_releases_only_conflicting_terminal_accelerator(installer_environment):
+    """Keep independent terminal bindings and skip cleanup for remapped tiling.
+
+    Parameters: installer_environment - isolated desktop and installer.
+    Returns: None.
+    """
+    print(f"installer_environment={installer_environment}")
+    _, _, effects, env = installer_environment
+    stub = Path(env["AWT_TEST_HELPER"]).with_name("gsettings")
+    schema = "org.gnome.settings-daemon.plugins.media-keys"
+    stub.write_text(stub.read_text() + f"""
+if [[ "$*" == "get {schema} terminal" ]]; then
+    echo "['<Primary><Alt>t', '<Alt><Super>t', '<Super>Return']"
+fi
+""")
+    for binding in ("<Super>y", "<Super>t"):
+        effects.write_text("")
+        result = run_installer(installer_environment, ["--binding", binding, "--select", "keybinding"])
+        assert result.returncode == 0, result.stderr
+        writes = [line.strip() for line in effects.read_text().splitlines()
+                  if line.startswith(f"set\t{schema}\tterminal\t")]
+        expected = [f"set\t{schema}\tterminal\t['<Primary><Alt>t', '<Super>Return']"]
+        assert writes == (expected if binding == "<Super>t" else []), binding
+    print(None)
