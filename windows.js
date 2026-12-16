@@ -136,9 +136,22 @@ function readAccDisplayIds(desktop) {
 }
 
 /**
+ * Identify agent terminals even before their ACC outline has been published.
+ * Parameters: win - candidate window.
+ * Returns: whether the window has an ACC Kitty class.
+ */
+export function isAccTerminal(win) {
+  print(`isAccTerminal parameters win=${win}`);
+  const result = Boolean(win.get_wm_class?.()?.startsWith('kitty-acc-agent-'));
+  print(result);
+  return result;
+}
+
+/**
  * Sort in place using permanent ACC IDs, then title numbers where no overlay matches.
  * Parameters: windows - eligible windows; workspace - their GNOME workspace.
- * Returns: undefined after sorting, with stable sequence breaking ties and ordering ID-less windows.
+ * Keep the newest agent last in mixed Kitty groups. Stable sequence breaks ties.
+ * Returns: undefined after sorting.
  */
 export function sortWindowsById(windows, workspace) {
   print(`sortWindowsById parameters windows=${windows} workspace=${workspace}`);
@@ -148,6 +161,12 @@ export function sortWindowsById(windows, workspace) {
   ]));
   windows.sort((left, right) => ids.get(left) - ids.get(right) ||
     left.get_stable_sequence() - right.get_stable_sequence());
+  // An unnumbered shell must not displace the newest session from the last cell.
+  const newest = windows.findLastIndex(isAccTerminal);
+  if (newest >= 0 && newest < windows.length - 1 &&
+      windows.every(win => getTileGroupKey(getWindowApplicationId(win)) === 'kitty')) {
+    windows.push(windows.splice(newest, 1)[0]);
+  }
   print(undefined);
 }
 

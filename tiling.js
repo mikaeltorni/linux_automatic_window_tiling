@@ -2,7 +2,7 @@
 
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
-import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
+import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
@@ -72,7 +72,7 @@ export class WindowTiler {
         `mode=${mode} applicationId=${applicationId ?? 'all'} tileGroup=${tileGroup} preferredWidth=${preferredWidth} sortByWindowId=${sortByWindowId} windows=${windows.length} workArea=${workArea.width}x${workArea.height}`,
       );
       let grid = chooseGrid(windows.length, workArea, preferredWidth, portraitMinimumTileHeight);
-      const hasAccTerminals = windows.some(win => win.get_wm_class?.()?.startsWith('kitty-acc-agent-'));
+      const hasAccTerminals = windows.some(isAccTerminal);
       const states = windows.map(win => captureWindowState(win));
       const frames = states.map(state => state.frame);
       let minimumSize = { width: 0, height: 0 };
