@@ -436,7 +436,14 @@ gdbus call --session --dest org.gnome.shell.extensions.AutomaticWindowTiling \
 ```
 
 Replace example IDs with actual X11 window IDs. Invalid or unavailable IDs are
-ignored; background calls preserve focus/workspace and do not cycle layouts.
+ignored. Both methods preserve focus and the active workspace. They use the
+same ascending ID order as plain `Super+T`, including when ACC places a new
+terminal. The supplied window selects the application group, workspace and
+monitor. Its ID determines its grid position.
+
+ACC alone does not bind `Super+T`. Once this extension is installed and active,
+ACC can request tiling on subsequent launches without reinstalling ACC.
+Use `Super+Alt+T` for manual cycling.
 
 ## Reconfiguring and uninstalling the window-tiling extension
 
