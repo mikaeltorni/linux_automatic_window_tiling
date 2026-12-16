@@ -479,7 +479,7 @@ def test_new_acc_session_keeps_super_t_order_during_background_placement():
     Returns: None.
     """
     print("parameters=none")
-    stubs = acc_stubs([420, 403, 428, 421, 429], [
+    stubs = acc_stubs([420, 403, 428, 421, 432], [
         "Investigate", "Review", "Current task", "Fix persistence ·2", "Hotkey inspector",
     ])
     invocation = r'''
@@ -500,16 +500,25 @@ const before = order();
 windows.push(incoming);
 dbus.TileWindowGroup('0x68');
 const pending = order();
+const pendingFrame = incoming.frame;
 files['/tracker/outline_window_index.json'] = JSON.stringify({ windows: outline });
 dbus.TileWindowGroup('104');
 const placed = order();
 dbus.TileWindowGroups(['104', '100']);
 const batch = order();
+const corners = [windows[1].frame, incoming.frame];
+handlers.get('tile-focused-application-windows')(global.display, null, { get_mask: () => 72 });
+const rotated = order();
 extension.disable();
-process.stdout.write(JSON.stringify({before, pending, placed, batch}));
+process.stdout.write(JSON.stringify({before, pending, placed, batch, corners, pendingFrame, rotated}));
 '''
     result = run_extension(stubs, invocation)
     assert result["before"] == [403, 420, 421, 428]
     for phase in ("pending", "placed", "batch"):
-        assert result[phase] == [403, 420, 421, 428, 429], phase
+        assert result[phase] == [403, 420, 421, 428, 432], phase
+    oldest, newest = result["corners"]
+    assert (oldest["x"], oldest["y"]) == (0, 2160)
+    assert (newest["x"], newest["y"]) == (2560, 3216)
+    assert result["pendingFrame"] == newest
+    assert result["rotated"] == [420, 421, 428, 432, 403]
     print(None)
