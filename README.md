@@ -210,12 +210,10 @@ Ctrl always includes minimized windows, Alt always selects the legacy
 focus-anchored cycling order. To update shortcuts saved by an earlier release,
 apply the `keybinding` component with your preferred base accelerators.
 
-By default, Mt_stack's `keybinding` component disables `Ctrl+Alt+T` for
-GNOME's built-in terminal launcher and reserves `Super+Alt+T` for tiling.
-It preserves other terminal shortcuts. If you remap tiling so it no longer
-uses `Super+Alt+T`, the installer leaves the launcher settings untouched.
-Run `bash install.sh --select keybinding` to apply the defaults to an existing
-desktop. The shortcut change takes effect immediately.
+When the selected tiling shortcuts include `Super+Alt+T`, the Mt_stack
+`keybinding` component removes that combination from GNOME's built-in terminal
+launcher. Other terminal shortcuts, including `Ctrl+Alt+T`, stay available.
+Run `bash install.sh --select keybinding` to apply the change.
 
 Terminals hidden through the ACC taskbar stay outside the grid for both
 keyboard shortcuts and background D-Bus calls. Ctrl-click a hidden task in
