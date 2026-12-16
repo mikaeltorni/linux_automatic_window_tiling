@@ -214,13 +214,11 @@ awt_install_standalone() {
 # Match either modifier order in a GNOME accelerator list.
 AWT_ALT_T_PATTERN='(^| )(<super><(alt|mod1)>|<(alt|mod1)><super>)t( |$)'
 
-# Remove Ctrl+Alt+T and the tiling shortcut from GNOME's terminal launcher.
-# Primary is GNOME's spelling for Ctrl on the default desktop.
+# Release the tiling shortcut from GNOME's terminal launcher without resetting other keys.
 # Parameters: none. Returns: zero if absent or unchanged, otherwise the write status.
 awt_release_terminal_shortcut() {
   printf 'awt_release_terminal_shortcut parameters=none\n' >&2
   local schema=org.gnome.settings-daemon.plugins.media-keys current item result=0
-  local ctrl_alt_t='^(<(primary|control|ctrl)><(alt|mod1)>|<(alt|mod1)><(primary|control|ctrl)>)t$'
   local conflict=0 separator="', '"
   local -a retained=()
   if current="$(run_as_target gsettings get "$schema" terminal 2>/dev/null)" &&
@@ -229,7 +227,7 @@ awt_release_terminal_shortcut() {
     current="${current:2:-2}"
     while :; do
       item="${current%%"$separator"*}"
-      if [[ "${item,,}" =~ $AWT_ALT_T_PATTERN || "${item,,}" =~ $ctrl_alt_t ]]; then
+      if [[ "${item,,}" =~ $AWT_ALT_T_PATTERN ]]; then
         conflict=1
       else
         retained+=("$item")
