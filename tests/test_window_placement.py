@@ -522,3 +522,40 @@ process.stdout.write(JSON.stringify({before, pending, placed, batch, corners, pe
     assert result["pendingFrame"] == newest
     assert result["rotated"] == [420, 421, 428, 432, 403]
     print(None)
+
+
+def test_new_acc_session_occupies_last_cell_with_plain_kitty():
+    """Keep the highest session ID last when an unnumbered terminal shares its grid.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = acc_stubs([420, 421, 432, 428, 403, 433, 434], ["Task"] * 7)
+    invocation = r'''
+let dbus;
+Gio.DBusExportedObject.wrapJSObject = (_, callbacks) => {
+  dbus = callbacks;
+  return { export: () => {}, unexport: () => {} };
+};
+const plain = { ...windows[0], get_description: () => '0xbc0000b',
+  get_title: () => '~', get_wm_class: () => 'kitty', get_stable_sequence: () => 99 };
+plain.move_resize_frame = (user, x, y, width, height) => { plain.frame = { x, y, width, height }; };
+plain.get_frame_rect = () => ({ ...plain.frame });
+windows.push(plain);
+global.get_window_actors = () => windows.map(win => ({ get_meta_window: () => win }));
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+dbus.TileWindowGroup('106');
+const positions = () => windows.map(win => [win.frame.x, win.frame.y]);
+const auto = positions();
+handlers.get('tile-focused-application-windows')(global.display, null, { get_mask: () => 64 });
+extension.disable();
+process.stdout.write(JSON.stringify([auto, positions()]));
+'''
+    result = run_extension(stubs, invocation)
+    for positions in result:
+        assert positions[4] == [0, 2160]
+        assert positions[6] == [2560, 3568]
+        assert len({tuple(point) for point in positions}) == 8
+    print(None)
