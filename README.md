@@ -89,6 +89,9 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
 - `Super+T` fills the grid from left to right, then top to bottom. For example,
   windows 400 and 403 take the top row of a 2×2 grid, with 420 and 421 below.
   Pressing it again keeps that order even if focus has changed.
+  Grids containing ACC terminals right-align a partial final row. In a Kitty
+  group, the oldest session starts at the top left and the newest ends at
+  the bottom right, including when ACC automatically tiles a new session.
 - ACC draws the permanent ID separately from the window title and the numbered
   grid position. On X11 the tiler matches each window in `outline_window_index.json`
   to its `display_id` in `cli_window_ids.json` by `note_id`. It reads these files
@@ -96,7 +99,8 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   `~/.local/state/codex-agent-tracker`) or `CODEX_AGENT_TRACKER_STATE_DIR`
   if set in GNOME Shell's environment.
 - Windows without a matching ACC entry use the last standalone number in their
-  title. Windows with no number follow those with IDs. Mutter's stable sequence
+  title. Unnumbered windows normally follow numbered ones. In a mixed Kitty
+  group, plain shells leave the last cell for the newest session. Mutter's stable sequence
   orders unnumbered windows and breaks ties. ACC is optional.
 - `Super+Alt+T` puts the focused window first when creating a grid. If the
   windows already fill the grid, it rotates them by one cell. Press `Super+T`
@@ -205,6 +209,11 @@ already includes Ctrl or Alt is registered once and keeps its meaning:
 Ctrl always includes minimized windows, Alt always selects the legacy
 focus-anchored cycling order. To update shortcuts saved by an earlier release,
 apply the `keybinding` component with your preferred base accelerators.
+
+When the selected tiling shortcuts include `Super+Alt+T`, the Mt_stack
+`keybinding` component removes that combination from GNOME's built-in terminal
+launcher. Other terminal shortcuts, including `Ctrl+Alt+T`, stay available.
+Run `bash install.sh --select keybinding` to apply the change.
 
 Terminals hidden through the ACC taskbar stay outside the grid for both
 keyboard shortcuts and background D-Bus calls. Ctrl-click a hidden task in
