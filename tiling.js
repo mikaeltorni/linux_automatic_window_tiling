@@ -72,6 +72,7 @@ export class WindowTiler {
         `mode=${mode} applicationId=${applicationId ?? 'all'} tileGroup=${tileGroup} preferredWidth=${preferredWidth} sortByWindowId=${sortByWindowId} windows=${windows.length} workArea=${workArea.width}x${workArea.height}`,
       );
       let grid = chooseGrid(windows.length, workArea, preferredWidth, portraitMinimumTileHeight);
+      const hasAccTerminals = windows.some(win => win.get_wm_class?.()?.startsWith('kitty-acc-agent-'));
       const states = windows.map(win => captureWindowState(win));
       const frames = states.map(state => state.frame);
       let minimumSize = { width: 0, height: 0 };
@@ -79,7 +80,12 @@ export class WindowTiler {
       while (!attemptedGrids.has(`${grid.rows}:${grid.columns}`)) {
         attemptedGrids.add(`${grid.rows}:${grid.columns}`);
         const { rows, columns } = grid;
-        const tiledOrder = background || sortByWindowId ? null : detectTiledOrder(frames, rows, columns, workArea);
+        // Keep the newest session in the lower-right corner of a partial last row.
+        // Alt cycling must recognize the same occupied cells as placement.
+        const lastRow = (rows - 1) * columns;
+        const gap = hasAccTerminals && rows > 1 ? rows * columns - windows.length : 0;
+        const cellIndex = index => index < lastRow ? index : index + gap;
+        const tiledOrder = background || sortByWindowId ? null : detectTiledOrder(frames, rows, columns, workArea, cellIndex);
         const ordered = tiledOrder
           ? cycleTiledOrder(tiledOrder).map(windowIndex => windows[windowIndex])
           : windows;
@@ -87,7 +93,7 @@ export class WindowTiler {
 
         for (let index = 0; index < ordered.length; index++) {
           const win = ordered[index];
-          const tile = calculateTileRect(index, rows, columns, workArea);
+          const tile = calculateTileRect(cellIndex(index), rows, columns, workArea);
           const frame = placeWindowInTile(win, tile);
           minimumSize = minimumSizeAfterPlacement(frame, tile, minimumSize);
           console.log(LOG_PREFIX + ':', `requested ${tile.x},${tile.y} ${tile.width}x${tile.height} -> actual ${frame ? `${frame.x},${frame.y} ${frame.width}x${frame.height}` : 'unknown'}`);

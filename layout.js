@@ -244,13 +244,13 @@ const TILE_MATCH_MINIMUM_TOLERANCE = 24;
  * cell rectangle, so windows that only approximate the requested size (size
  * increments, minimum sizes) still count as tiled.
  *
- * Parameters: frame - window bounds; cellCount - occupied cells; rows - row count; columns - column count; workArea - usable bounds.
+ * Parameters: frame - window bounds; cellCount - occupied cells; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index.
  * Returns: matched cell index or -1.
  */
-function findTileCell(frame, cellCount, rows, columns, workArea) {
-  print(`findTileCell parameters frame=${frame} cellCount=${cellCount} rows=${rows} columns=${columns} workArea=${workArea}`);
+function findTileCell(frame, cellCount, rows, columns, workArea, cellIndex = index => index) {
+  print(`findTileCell parameters frame=${frame} cellCount=${cellCount} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex}`);
   for (let cell = 0; cell < cellCount; cell++) {
-    const tile = calculateTileRect(cell, rows, columns, workArea);
+    const tile = calculateTileRect(cellIndex(cell), rows, columns, workArea);
     const toleranceX = Math.max(TILE_MATCH_MINIMUM_TOLERANCE, tile.width * TILE_MATCH_RELATIVE_TOLERANCE);
     const toleranceY = Math.max(TILE_MATCH_MINIMUM_TOLERANCE, tile.height * TILE_MATCH_RELATIVE_TOLERANCE);
 
@@ -272,11 +272,11 @@ function findTileCell(frame, cellCount, rows, columns, workArea) {
 /**
  * Detect the cell order of windows that are already tiled into the grid.
  *
- * Parameters: frames - current window bounds; rows - row count; columns - column count; workArea - usable bounds.
+ * Parameters: frames - current window bounds; rows - row count; columns - column count; workArea - usable bounds; cellIndex - occupied slot to grid index.
  * Returns: window indices in cell order, or null for an unmatched grid.
  */
-export function detectTiledOrder(frames, rows, columns, workArea) {
-  print(`detectTiledOrder parameters frames=${frames} rows=${rows} columns=${columns} workArea=${workArea}`);
+export function detectTiledOrder(frames, rows, columns, workArea, cellIndex = index => index) {
+  print(`detectTiledOrder parameters frames=${frames} rows=${rows} columns=${columns} workArea=${workArea} cellIndex=${cellIndex}`);
   const count = frames.length;
   if (count === 0 || rows * columns < count) {
     print(null);
@@ -292,7 +292,7 @@ export function detectTiledOrder(frames, rows, columns, workArea) {
       return null;
     }
 
-    const cell = findTileCell(frame, count, rows, columns, workArea);
+    const cell = findTileCell(frame, count, rows, columns, workArea, cellIndex);
     if (cell < 0 || order[cell] !== -1) {
       print(null);
       return null;
