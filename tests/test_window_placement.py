@@ -384,19 +384,19 @@ process.stdout.write(JSON.stringify({ sorted, legacy }));
     print(None)
 
 
-def test_super_t_sorts_acc_badges_independently_of_titles_and_focus():
-    """Match the four ACC overlays to X11 windows across repeated plain and Alt presses.
+def acc_stubs(ids, titles):
+    """Build matching X11 windows and ACC indexes in creation order.
 
-    Parameters: none.
-    Returns: None.
+    Parameters: ids - permanent window numbers; titles - corresponding terminal titles.
+    Returns: JavaScript fixtures for public shortcut and D-Bus tests.
     """
-    print("parameters=none")
-    stubs = BASE_STUBS + r'''
+    print(f"ids={ids}, titles={titles}")
+    data = f"const ids = {json.dumps(ids)}, titles = {json.dumps(titles)};"
+    result = BASE_STUBS + data + r'''
 const settings = { get_strv: () => ['kitty:1300'], get_int: () => 0 };
 Extension.prototype.getSettings = () => settings;
 const area = { x: 0, y: 2160, width: 3840, height: 2112 };
 const workspace = { index: () => 4, get_work_area_for_monitor: () => area, list_windows: () => windows };
-const titles = ['Investigate large commit delta', 'Improve review UI', 'Task categorization', 'Fix persistence ·2'];
 const windows = titles.map((title, i) => ({
   frame: { x: 10, y: 2200, width: 300, height: 300 },
   get_description: () => '0x' + (100 + i).toString(16),
@@ -408,7 +408,6 @@ const windows = titles.map((title, i) => ({
 }));
 global.display = { focus_window: windows[0] };
 global.workspace_manager = { get_active_workspace: () => workspace };
-const ids = [420, 403, 400, 421];
 const overlay = ids.map((display_id, i) => ({ note_id: 'n' + i, display_id, desktop: 4 }));
 const outline = ids.map((_, i) => ({ note_id: 'n' + i, number: i + 1, x11_id: 100 + i, desktop: 4 }));
 const files = {
@@ -421,6 +420,17 @@ const GLib = {
   file_get_contents: path => [true, new TextEncoder().encode(files[path])],
 };
 '''
+    print(result)
+    return result
+
+
+def test_super_t_sorts_acc_badges_independently_of_titles_and_focus():
+    """Match the four ACC overlays to X11 windows across repeated plain and Alt presses.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
     invocation = r'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
@@ -449,6 +459,9 @@ const fallback = press(64);
 extension.disable();
 process.stdout.write(JSON.stringify({first, repeat, alt, restored, refreshed, fallback}));
 '''
+    stubs = acc_stubs([420, 403, 400, 421], [
+        "Investigate large commit delta", "Improve review UI", "Task categorization", "Fix persistence ·2",
+    ])
     result = run_extension(stubs, invocation)
     assert result["first"] == [400, 403, 420, 421]
     assert result["repeat"] == result["restored"] == [400, 403, 420, 421]
@@ -456,4 +469,47 @@ process.stdout.write(JSON.stringify({first, repeat, alt, restored, refreshed, fa
     # The first window now has ID zero. Only the stale outline loses its match.
     assert result["refreshed"] == [420, 403, 421, 400]
     assert result["fallback"] == [421, 420, 403, 400]
+    print(None)
+
+
+def test_new_acc_session_keeps_super_t_order_during_background_placement():
+    """Tile a new terminal before and after ACC publishes its permanent ID.
+
+    Parameters: none.
+    Returns: None.
+    """
+    print("parameters=none")
+    stubs = acc_stubs([420, 403, 428, 421, 429], [
+        "Investigate", "Review", "Current task", "Fix persistence ·2", "Hotkey inspector",
+    ])
+    invocation = r'''
+let dbus;
+Gio.DBusExportedObject.wrapJSObject = (_, callbacks) => {
+  dbus = callbacks;
+  return { export: () => {}, unexport: () => {} };
+};
+global.get_window_actors = () => windows.map(win => ({ get_meta_window: () => win }));
+const order = () => windows.map(({frame}, i) => [frame.y, frame.x, ids[i]])
+  .sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(row => row[2]);
+const extension = new AutomaticWindowTilingExtension();
+extension.enable();
+const incoming = windows.pop();
+files['/tracker/outline_window_index.json'] = JSON.stringify({ windows: outline.slice(0, 4) });
+handlers.get('tile-focused-application-windows')(global.display, null, { get_mask: () => 64 });
+const before = order();
+windows.push(incoming);
+dbus.TileWindowGroup('0x68');
+const pending = order();
+files['/tracker/outline_window_index.json'] = JSON.stringify({ windows: outline });
+dbus.TileWindowGroup('104');
+const placed = order();
+dbus.TileWindowGroups(['104', '100']);
+const batch = order();
+extension.disable();
+process.stdout.write(JSON.stringify({before, pending, placed, batch}));
+'''
+    result = run_extension(stubs, invocation)
+    assert result["before"] == [403, 420, 421, 428]
+    for phase in ("pending", "placed", "batch"):
+        assert result[phase] == [403, 420, 421, 428, 429], phase
     print(None)
