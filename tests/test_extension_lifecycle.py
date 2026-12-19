@@ -10,6 +10,20 @@ def test_dbus_batch_preserves_focus_groups_once_and_releases_lifecycle_resources
     Returns: None.
     """
     print("parameters=none")
+    stubs = _dbus_stubs()
+    invocation = _dbus_invocation()
+    result = run_extension(stubs, invocation)
+    _assert_dbus_batch_result(result)
+    print(None)
+
+
+def _dbus_stubs():
+    """Build the GNOME-fake stubs for the background D-Bus batch scenario.
+
+    Parameters: none.
+    Returns: the raw JavaScript stub source with two workspaces and four windows.
+    """
+    print("parameters=none")
     stubs = r'''
 const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
 const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
@@ -70,6 +84,17 @@ global.display = { focus_window: windows[2] };
 global.workspace_manager = { get_active_workspace: () => workspaces[1] };
 global.get_window_actors = () => windows.map(window => ({ get_meta_window: () => window }));
 '''
+    print(stubs)
+    return stubs
+
+
+def _dbus_invocation():
+    """Build the JS invocation that drives the public D-Bus callbacks and disable.
+
+    Parameters: none.
+    Returns: the invocation source passed to run_extension.
+    """
+    print("parameters=none")
     invocation = r'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
@@ -88,7 +113,17 @@ process.stdout.write(JSON.stringify({
   disabled: { exported, handlers: handlers.size, unowned },
 }));
 '''
-    result = run_extension(stubs, invocation)
+    print(invocation)
+    return invocation
+
+
+def _assert_dbus_batch_result(result):
+    """Assert every placement, focus and teardown check of the D-Bus batch run.
+
+    Parameters: result - decoded JSON result of the D-Bus batch invocation.
+    Returns: None after every assertion passes.
+    """
+    print(f"result={result}")
     original = {"x": 20, "y": 50, "width": 200, "height": 100}
     first = [
         {"x": 0, "y": 32, "width": 600, "height": 800},

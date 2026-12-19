@@ -30,77 +30,72 @@ export function canTileWorkArea(windowCount, workArea) {
 }
 
 /**
- * Compute the grid layout (rows and columns) for a set of windows.
+ * Compute the portrait-monitor grid: one full-width column stacking windows
+ * top to bottom, wrapping into a column to the right once a positive minimum
+ * tile height would be violated.
  *
- * When a preferred tile width is configured, the column count is derived from
- * that target density; otherwise a balanced grid is chosen by scoring each
- * candidate row count on empty cells and cell aspect ratio.
- *
- * @param {number} windowCount - Number of windows to place (>= 1).
- * @param {{x: number, y: number, width: number, height: number}} workArea -
- *   Available work area in physical pixels.
- * @param {?number} preferredWidth - Optional target cell width, or null.
- * @param {number} [portraitMinimumTileHeight=0] - Minimum tile height
- *   (physical pixels) used to wrap windows into columns on portrait monitors.
- *   A non-positive value (the default) keeps every window in a single full-
- *   height column stacked top to bottom; a positive value lets a window keep
- *   at least that height before the next window wraps onto a column to the
- *   right.
- * @returns {{rows: number, columns: number}} The chosen grid dimensions.
+ * The per-application preferred width is a density hint for wide (landscape)
+ * monitors only; portrait stacking is governed solely by this configurable
+ * minimum.
  * Parameters: windowCount - number of windows; workArea - usable rectangle;
- * preferredWidth - optional target width; portraitMinimumTileHeight - configured portrait wrapping height.
+ * portraitMinimumTileHeight - configured portrait wrapping height.
  * Returns: the selected row and column counts.
  */
-export function chooseGrid(windowCount, workArea, preferredWidth, portraitMinimumTileHeight = 0) {
-  console.log('chooseGrid parameters', { windowCount, workArea, preferredWidth, portraitMinimumTileHeight });
-  // Portrait monitors (taller than wide) stack windows top-to-bottom in a
-  // single full-width column, matching the natural vertical orientation. A
-  // window stops short of the full column only when it would fall below the
-  // configurable minimum tile height, at which point the next window wraps onto
-  // a column to the right so extra windows stay usable instead of being squeezed
-  // into a sliver. The per-application preferred width is a density hint for
-  // wide (landscape) monitors only; portrait stacking is governed solely by this
-  // configurable minimum.
-  if (workArea.height > workArea.width) {
-    if (isPositive(portraitMinimumTileHeight)) {
-      // Soft minimum tile height (physical pixels): a window is never made
-      // shorter than this, so once a column would drop below it the next window
-      // wraps into a column to the right. A non-positive minimum (the default)
-      // keeps every window in a single, full-width column stacked top to
-      // bottom, matching the portrait orientation.
-      const maxRows = Math.max(1, Math.floor(workArea.height / portraitMinimumTileHeight));
-      const rows = Math.min(windowCount, maxRows);
-      const columns = Math.ceil(windowCount / rows);
-      const result = { rows, columns };
-      console.log(result);
-      return result;
-    }
-    // No minimum: stack every window top-to-bottom in one full-height column.
-    const result = { rows: windowCount, columns: 1 };
-    console.log(result);
-    return result;
-  }
-
-  // The preferred width determines how many columns to target, while the
-  // resulting cells still divide and consume the full work area. On a 4K
-  // display (3840px), a 1300px preference yields three columns.
-  if (isPositive(preferredWidth)) {
-    // Force balanced grid for perfect-square window counts regardless of preferred width.
-    const sqrt = Math.round(Math.sqrt(windowCount));
-    if (sqrt * sqrt === windowCount && sqrt > 1) {
-      const result = { rows: sqrt, columns: sqrt };
-      console.log(result);
-      return result;
-    }
-
-    const maxColumns = Math.max(1, Math.ceil(workArea.width / preferredWidth));
-    const columns = Math.min(windowCount, maxColumns);
-    const rows = Math.ceil(windowCount / columns);
+function portraitGrid(windowCount, workArea, portraitMinimumTileHeight) {
+  console.log('portraitGrid parameters', { windowCount, workArea, portraitMinimumTileHeight });
+  if (isPositive(portraitMinimumTileHeight)) {
+    // Soft minimum tile height (physical pixels): a window is never made
+    // shorter than this, so once a column would drop below it the next window
+    // wraps into a column to the right. A non-positive minimum (the default)
+    // keeps every window in a single, full-width column stacked top to
+    // bottom, matching the portrait orientation.
+    const maxRows = Math.max(1, Math.floor(workArea.height / portraitMinimumTileHeight));
+    const rows = Math.min(windowCount, maxRows);
+    const columns = Math.ceil(windowCount / rows);
     const result = { rows, columns };
     console.log(result);
     return result;
   }
+  // No minimum: stack every window top-to-bottom in one full-height column.
+  const result = { rows: windowCount, columns: 1 };
+  console.log(result);
+  return result;
+}
 
+/**
+ * Compute the grid from a configured preferred tile width: the column count
+ * follows the target density while cells still divide the full work area,
+ * except perfect-square counts which stay balanced.
+ * Parameters: windowCount - number of windows; workArea - usable rectangle;
+ * preferredWidth - target cell width.
+ * Returns: the selected row and column counts.
+ */
+function preferredWidthGrid(windowCount, workArea, preferredWidth) {
+  console.log('preferredWidthGrid parameters', { windowCount, workArea, preferredWidth });
+  // Force balanced grid for perfect-square window counts regardless of preferred width.
+  const sqrt = Math.round(Math.sqrt(windowCount));
+  if (sqrt * sqrt === windowCount && sqrt > 1) {
+    const result = { rows: sqrt, columns: sqrt };
+    console.log(result);
+    return result;
+  }
+
+  const maxColumns = Math.max(1, Math.ceil(workArea.width / preferredWidth));
+  const columns = Math.min(windowCount, maxColumns);
+  const rows = Math.ceil(windowCount / columns);
+  const result = { rows, columns };
+  console.log(result);
+  return result;
+}
+
+/**
+ * Compute a balanced grid by scoring each candidate row count on empty cells
+ * and cell aspect ratio, with fixed layouts for one and two windows.
+ * Parameters: windowCount - number of windows; workArea - usable rectangle.
+ * Returns: the selected row and column counts.
+ */
+function balancedGrid(windowCount, workArea) {
+  console.log('balancedGrid parameters', { windowCount, workArea });
   if (windowCount === 1) {
     const result = { rows: 1, columns: 1 };
     console.log(result);
@@ -137,6 +132,46 @@ export function chooseGrid(windowCount, workArea, preferredWidth, portraitMinimu
   const result = { rows: best.rows, columns: best.columns };
   console.log(result);
   return result;
+}
+
+/**
+ * Compute the grid layout (rows and columns) for a set of windows.
+ *
+ * When a preferred tile width is configured, the column count is derived from
+ * that target density; otherwise a balanced grid is chosen by scoring each
+ * candidate row count on empty cells and cell aspect ratio.
+ *
+ * @param {number} windowCount - Number of windows to place (>= 1).
+ * @param {{x: number, y: number, width: number, height: number}} workArea -
+ *   Available work area in physical pixels.
+ * @param {?number} preferredWidth - Optional target cell width, or null.
+ * @param {number} [portraitMinimumTileHeight=0] - Minimum tile height
+ *   (physical pixels) used to wrap windows into columns on portrait monitors.
+ *   A non-positive value (the default) keeps every window in a single full-
+ *   height column stacked top to bottom; a positive value lets a window keep
+ *   at least that height before the next window wraps onto a column to the
+ *   right.
+ * @returns {{rows: number, columns: number}} The chosen grid dimensions.
+ * Parameters: windowCount - number of windows; workArea - usable rectangle;
+ * preferredWidth - optional target width; portraitMinimumTileHeight - configured portrait wrapping height.
+ * Returns: the selected row and column counts.
+ */
+export function chooseGrid(windowCount, workArea, preferredWidth, portraitMinimumTileHeight = 0) {
+  console.log('chooseGrid parameters', { windowCount, workArea, preferredWidth, portraitMinimumTileHeight });
+  // Portrait monitors (taller than wide) stack windows top-to-bottom in a
+  // single full-width column, matching the natural vertical orientation.
+  if (workArea.height > workArea.width) {
+    return portraitGrid(windowCount, workArea, portraitMinimumTileHeight);
+  }
+
+  // The preferred width determines how many columns to target, while the
+  // resulting cells still divide and consume the full work area. On a 4K
+  // display (3840px), a 1300px preference yields three columns.
+  if (isPositive(preferredWidth)) {
+    return preferredWidthGrid(windowCount, workArea, preferredWidth);
+  }
+
+  return balancedGrid(windowCount, workArea);
 }
 
 /**

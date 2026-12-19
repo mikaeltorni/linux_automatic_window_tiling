@@ -10,6 +10,20 @@ def test_ctrl_and_shift_independently_control_tiling_scope():
     Returns: None.
     """
     print("parameters=none")
+    stubs = _scope_stubs()
+    invocation = _scope_invocation()
+    results = run_extension(stubs, invocation)
+    assert results == _expected_scope_results()
+    print(None)
+
+
+def _scope_stubs():
+    """Build the GNOME-fake stubs shared by every accelerator scenario.
+
+    Parameters: none.
+    Returns: the raw JavaScript stub source.
+    """
+    print("parameters=none")
     stubs = r'''
 const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
 const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
@@ -32,7 +46,37 @@ const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () 
 let windows;
 global.workspace_manager = { get_active_workspace: () => workspace };
 '''
-    invocation = r'''
+    print(stubs)
+    return stubs
+
+
+def _scope_invocation():
+    """Assemble the JS invocation that runs all eight public accelerators.
+
+    Parameters: none.
+    Returns: the invocation source passed to run_extension.
+    """
+    print("parameters=none")
+    invocation = _scope_invocation_setup() + r'''
+  global.display = { focus_window: noFocus ? null : windows[0], get_current_monitor: () => 0 };
+  handlers.get(key)(global.display, null, { get_mask: () => mask });
+  results[shortcut] = { moved, restored, minimized: windows.filter(win => win.minimized).map(win => win.label) };
+}
+extension.disable();
+process.stdout.write(JSON.stringify(results));
+'''
+    print(invocation)
+    return invocation
+
+
+def _scope_invocation_setup():
+    """Build the first half of the accelerator-scenario invocation (shortcut table and window factory).
+
+    Parameters: none.
+    Returns: the raw JavaScript source for the scenario setup.
+    """
+    print("parameters=none")
+    setup = r'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
 const results = {};
@@ -76,15 +120,19 @@ for (const [shortcut, key, mask, noFocus = false] of [
     };
     return win;
   });
-  global.display = { focus_window: noFocus ? null : windows[0], get_current_monitor: () => 0 };
-  handlers.get(key)(global.display, null, { get_mask: () => mask });
-  results[shortcut] = { moved, restored, minimized: windows.filter(win => win.minimized).map(win => win.label) };
-}
-extension.disable();
-process.stdout.write(JSON.stringify(results));
 '''
-    results = run_extension(stubs, invocation)
-    assert results == {
+    print(setup)
+    return setup
+
+
+def _expected_scope_results():
+    """Render the expected moved/restored/minimized outcome for every accelerator.
+
+    Parameters: none.
+    Returns: the exact expected results dictionary asserted against the run.
+    """
+    print("parameters=none")
+    expected = {
         "Super+T": {
             "moved": ["anchor", "same visible"],
             "restored": [],
@@ -131,4 +179,6 @@ process.stdout.write(JSON.stringify(results));
             "minimized": ["other monitor", "taskbar hidden", "login hidden"],
         },
     }
-    print(None)
+
+    print(expected)
+    return expected
