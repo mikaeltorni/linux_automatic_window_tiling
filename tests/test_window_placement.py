@@ -13,23 +13,66 @@ from js_runtime import run_extension
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_hotkey(binding, count, portrait=False, infeasible=False, modern=False, mask=None, focus_index=0):
-    """Run the real lifecycle and hotkey with terminal and oversized X11 clients.
+def _hotkey_stubs(binding, count, portrait, infeasible, modern, focus_index):
+    """Build the GNOME-fake stubs for one public hotkey run.
 
-    Parameters: binding - public keybinding name; count - number of windows;
-    portrait - use a portrait monitor with a configured 900px minimum tile height.
-    infeasible - include an oversized client and maximized/fullscreen/minimized states.
-    modern - expose only the GNOME 49+ maximization API and start with a maximized window.
-    mask - Clutter modifier mask of the matched accelerator (default 64=Super, 68=Super+Ctrl
-    when infeasible); add 8 (Mod1/Alt) for the legacy cycling combos.
-    focus_index - index of the focused window; the plain combos must ignore it and
-    order strictly by window ID.
-    Returns: the original and resulting frames and states after two public hotkey invocations.
+    Parameters: binding - public keybinding name; count - number of windows; portrait - portrait monitor
+    flag; infeasible - oversized-client flag; modern - GNOME 49+ API-only flag; focus_index - focused
+    window index.
+    Returns: the stub source with all placeholders substituted.
     """
-    print(f"binding={binding}, count={count}, portrait={portrait}, infeasible={infeasible}, modern={modern}, mask={mask}, focus_index={focus_index}")
-    if mask is None:
-        mask = 68 if infeasible else 64
-    stubs = r'''
+    print(f"binding={binding}, count={count}, portrait={portrait}, infeasible={infeasible}, modern={modern}, focus_index={focus_index}")
+    stubs = (
+        _hotkey_runtime_stubs()
+        + r'''
+const windows = Array.from({ length: WINDOW_COUNT }, (_, index) => makeWindow(index + 1));
+if (infeasible) {
+  windows[1].maximize(3);
+  windows[2].make_fullscreen();
+  windows[3].minimize();
+}
+if (MODERN_API) {
+  if (!infeasible) windows[0].maximize(3);
+  for (const window of windows) {
+    const maximize = window.maximize;
+    window.get_maximize_flags = window.get_maximized;
+    delete window.get_maximized;
+    window.set_maximize_flags = flags => maximize(flags);
+    window.set_unmaximize_flags = flags => { window.maximized &= ~flags; };
+    window.maximize = (...args) => {
+      if (args.length) throw new Error('GNOME 49 maximize takes no flags');
+      maximize(3);
+    };
+    window.unmaximize = (...args) => {
+      if (args.length) throw new Error('GNOME 49 unmaximize takes no flags');
+      window.maximized = 0;
+    };
+    window.allows_resize = () => window.maximized === 0;
+    window.resizeable = true;
+  }
+}
+const state = () => windows.map(window => ({
+  maximized: window.maximized, fullscreen: window.fullscreen, minimized: window.minimized,
+}));
+const initial = windows.map(window => ({ ...window.frame }));
+const initialStates = state();
+global.display = { focus_window: windows[FOCUS_INDEX] };
+global.workspace_manager = { get_active_workspace: () => workspace };
+'''
+    ).replace("WINDOW_COUNT", str(count)).replace("AREA_WIDTH", str(1500 if portrait else 958)).replace("AREA_HEIGHT", str(3840 if portrait else 736)).replace("PORTRAIT_MINIMUM", str(900 if portrait else 0)).replace("INFEASIBLE", str(infeasible).lower()).replace("MODERN_API", str(modern).lower()).replace("FINAL_APP_ID", json.dumps("org.gnome.Nautilus" if binding == "tile-all-windows" else "org.gnome.terminal")).replace("FOCUS_INDEX", str(focus_index))
+    print(stubs)
+    return stubs
+
+
+def _hotkey_runtime_stubs():
+    """Build the JS stub preamble: GNOME fakes, work area, workspace and makeWindow.
+
+    Parameters: none.
+    Returns: the raw JavaScript preamble shared by every hotkey stub.
+    """
+    print("parameters=none")
+    preamble = r'''
+
 const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
 const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
 const Shell = { ActionMode: { NORMAL: 1 } };
@@ -83,40 +126,18 @@ const makeWindow = id => {
   };
   return window;
 };
-const windows = Array.from({ length: WINDOW_COUNT }, (_, index) => makeWindow(index + 1));
-if (infeasible) {
-  windows[1].maximize(3);
-  windows[2].make_fullscreen();
-  windows[3].minimize();
-}
-if (MODERN_API) {
-  if (!infeasible) windows[0].maximize(3);
-  for (const window of windows) {
-    const maximize = window.maximize;
-    window.get_maximize_flags = window.get_maximized;
-    delete window.get_maximized;
-    window.set_maximize_flags = flags => maximize(flags);
-    window.set_unmaximize_flags = flags => { window.maximized &= ~flags; };
-    window.maximize = (...args) => {
-      if (args.length) throw new Error('GNOME 49 maximize takes no flags');
-      maximize(3);
-    };
-    window.unmaximize = (...args) => {
-      if (args.length) throw new Error('GNOME 49 unmaximize takes no flags');
-      window.maximized = 0;
-    };
-    window.allows_resize = () => window.maximized === 0;
-    window.resizeable = true;
-  }
-}
-const state = () => windows.map(window => ({
-  maximized: window.maximized, fullscreen: window.fullscreen, minimized: window.minimized,
-}));
-const initial = windows.map(window => ({ ...window.frame }));
-const initialStates = state();
-global.display = { focus_window: windows[FOCUS_INDEX] };
-global.workspace_manager = { get_active_workspace: () => workspace };
-'''.replace("WINDOW_COUNT", str(count)).replace("AREA_WIDTH", str(1500 if portrait else 958)).replace("AREA_HEIGHT", str(3840 if portrait else 736)).replace("PORTRAIT_MINIMUM", str(900 if portrait else 0)).replace("INFEASIBLE", str(infeasible).lower()).replace("MODERN_API", str(modern).lower()).replace("FINAL_APP_ID", json.dumps("org.gnome.Nautilus" if binding == "tile-all-windows" else "org.gnome.terminal")).replace("FOCUS_INDEX", str(focus_index))
+'''
+    print(preamble)
+    return preamble
+
+
+def _hotkey_invocation(binding, mask):
+    """Build the hotkey invocation body that runs the handler twice.
+
+    Parameters: binding - public keybinding name; mask - Clutter modifier mask of the accelerator.
+    Returns: the invocation source passed to run_extension.
+    """
+    print(f"binding={binding}, mask={mask}")
     invocation = f'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
@@ -129,6 +150,28 @@ const secondStates = state();
 extension.disable();
 process.stdout.write(JSON.stringify({{ initial, initialStates, first, firstStates, second, secondStates }}));
 '''
+    print(invocation)
+    return invocation
+
+
+def run_hotkey(binding, count, portrait=False, infeasible=False, modern=False, mask=None, focus_index=0):
+    """Run the real lifecycle and hotkey with terminal and oversized X11 clients.
+
+    Parameters: binding - public keybinding name; count - number of windows;
+    portrait - use a portrait monitor with a configured 900px minimum tile height.
+    infeasible - include an oversized client and maximized/fullscreen/minimized states.
+    modern - expose only the GNOME 49+ maximization API and start with a maximized window.
+    mask - Clutter modifier mask of the matched accelerator (default 64=Super, 68=Super+Ctrl
+    when infeasible); add 8 (Mod1/Alt) for the legacy cycling combos.
+    focus_index - index of the focused window; the plain combos must ignore it and
+    order strictly by window ID.
+    Returns: the original and resulting frames and states after two public hotkey invocations.
+    """
+    print(f"binding={binding}, count={count}, portrait={portrait}, infeasible={infeasible}, modern={modern}, mask={mask}, focus_index={focus_index}")
+    if mask is None:
+        mask = 68 if infeasible else 64
+    stubs = _hotkey_stubs(binding, count, portrait, infeasible, modern, focus_index)
+    invocation = _hotkey_invocation(binding, mask)
     result = run_extension(stubs, invocation)
     print(result)
     return result
@@ -568,6 +611,20 @@ def test_kitty_tile_gap_applies_only_to_kitty_console_windows():
     Returns: None.
     """
     print("parameters=none")
+    stubs = _kitty_gap_stubs()
+    invocation = _kitty_gap_invocation()
+    result = run_extension(stubs, invocation)
+    _assert_kitty_gap_result(result)
+    print(None)
+
+
+def _kitty_gap_stubs():
+    """Build the GNOME-fake stubs for the kitty tile-gap scenario.
+
+    Parameters: none.
+    Returns: the stub source including the env-override and settings fakes.
+    """
+    print("parameters=none")
     stubs = BASE_STUBS + r'''
 let envGap = null;
 let configuredGap = 6;
@@ -606,6 +663,17 @@ const makeWin = (id, wmClass, gtkAppId = null) => {
 };
 global.workspace_manager = { get_active_workspace: () => workspace };
 '''
+    print(stubs)
+    return stubs
+
+
+def _kitty_gap_invocation():
+    """Build the JS invocation covering kitty, non-kitty, mixed and env-override tiling.
+
+    Parameters: none.
+    Returns: the invocation source passed to run_extension.
+    """
+    print("parameters=none")
     invocation = r'''
 const extension = new AutomaticWindowTilingExtension();
 extension.enable();
@@ -662,8 +730,17 @@ const envOn = windows.map(w => ({ ...w.frame }));
 extension.disable();
 process.stdout.write(JSON.stringify({ kittyGrid, kittyCycled, nonKittyGrid, mixedGrid, envOff, envTen, envOn }));
 '''
-    result = run_extension(stubs, invocation)
+    print(invocation)
+    return invocation
 
+
+def _assert_kitty_gap_result(result):
+    """Assert every tile-gap placement and env-override check.
+
+    Parameters: result - decoded JSON result of the kitty tile-gap invocation.
+    Returns: None after every assertion passes.
+    """
+    print(f"result={result}")
     # 1. Pure 2x2 Kitty grid with 6px outer + inner gaps on area (100, 40, 2000x1000).
     kg = result["kittyGrid"]
     assert kg[0]["x"] == 106 and kg[0]["y"] == 46

@@ -30,6 +30,24 @@ def installer_environment(tmp_path):
     commands.mkdir()
     effects = tmp_path / "effects"
     effects.touch()
+    framework = tmp_path / "framework"
+    framework.mkdir()
+    _write_fake_commands(commands)
+    _write_fake_build(checkout, commands)
+    _write_fake_framework(framework)
+    environment = _installer_test_env(home, commands, effects, framework)
+    result = (checkout, home, effects, environment)
+    print(result)
+    return result
+
+
+def _write_fake_commands(commands):
+    """Write the fake desktop commands (id, getent, gsettings, ...) into the bin directory.
+
+    Parameters: commands - directory receiving the executable fake scripts.
+    Returns: None after every fake command is written and made executable.
+    """
+    print(f"commands={commands}")
     scripts = {
         "id": "#!/bin/bash\nprintf '1000\\n'\n",
         "getent": '#!/bin/bash\nprintf "%s:x:1000:1000::%s:/bin/bash\\n" "$2" "$AWT_TEST_HOME"\n',
@@ -49,6 +67,16 @@ esac
         path = commands / name
         path.write_text(script)
         path.chmod(0o755)
+    print(None)
+
+
+def _write_fake_build(checkout, commands):
+    """Replace the installer's build script with a test double in the copied checkout.
+
+    Parameters: checkout - copied repository checkout; commands - fake bin directory.
+    Returns: None after the fake build script is written and made executable.
+    """
+    print(f"checkout={checkout}, commands={commands}")
     build = checkout / "scripts/build_awt_tools.sh"
     build.write_text('''#!/bin/bash
 if [[ "${AWT_TEST_FAIL_BUILD:-0}" == 1 ]]; then exit 1; fi
@@ -59,8 +87,17 @@ fi
 printf '%s\n' "$AWT_TEST_HELPER"
 ''')
     build.chmod(0o755)
-    framework = tmp_path / "framework"
-    framework.mkdir()
+    print(None)
+
+
+def _write_fake_framework(framework):
+    """Write the fake component-framework loader implementing the ISC_CORE contract.
+
+    Parameters: framework - directory receiving the fake component_loader.sh.
+    Returns: None after the fake framework loader is written.
+    """
+    print(f"framework={framework}")
+    framework.mkdir(exist_ok=True)
     (framework / "component_loader.sh").write_text(r'''
 # Supply the external framework's core-before-install-only contract.
 # Parameters: none. Returns: zero.
@@ -112,6 +149,17 @@ component_main() {
   printf 'component_main return=0\n' >&2
 }
 ''')
+    print(None)
+
+
+def _installer_test_env(home, commands, effects, framework):
+    """Build the subprocess environment pointing PATH/HOME at the fakes.
+
+    Parameters: home - fake desktop user home; commands - fake bin directory; effects - effects log path;
+    framework - fake framework directory.
+    Returns: the environment dictionary for installer subprocesses.
+    """
+    print(f"home={home}, commands={commands}, effects={effects}, framework={framework}")
     environment = {"PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
     environment.update({
         "PATH": f"{commands}:{environment['PATH']}", "HOME": str(home),
@@ -120,9 +168,8 @@ component_main() {
         "AWT_TEST_HOME": str(home), "AWT_TEST_EFFECTS": str(effects),
         "AWT_TEST_HELPER": str(commands / "awt-test-helper"),
     })
-    result = (checkout, home, effects, environment)
-    print(result)
-    return result
+    print(environment)
+    return environment
 
 
 
