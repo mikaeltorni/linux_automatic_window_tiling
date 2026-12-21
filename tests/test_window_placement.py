@@ -458,7 +458,7 @@ const files = {
   '/tracker/outline_window_index.json': JSON.stringify({ windows: outline }),
 };
 const GLib = {
-  getenv: key => key === 'CODEX_AGENT_TRACKER_STATE_DIR' ? '/tracker' : null,
+  getenv: key => key === 'ACC_TRACKER_STATE_DIR' ? '/tracker' : null,
   build_filenamev: parts => parts.join('/'),
   file_get_contents: path => [true, new TextEncoder().encode(files[path])],
 };

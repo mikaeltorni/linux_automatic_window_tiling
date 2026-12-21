@@ -1,7 +1,7 @@
 //! Centralized file logging for `awt-tools`.
 //!
 //! Writes best-effort records under the repository `.log/` directory (or
-//! `AUTOMATIC_WINDOW_TILING_LOG_DIR`) so helper stdout stays reserved for the
+//! `AWT_LOG_DIR`) so helper stdout stays reserved for the
 //! installer contract. Logging never aborts the program.
 
 use std::fs::{self, OpenOptions};
@@ -27,7 +27,7 @@ pub fn init() {
     if guard.is_some() {
         return;
     }
-    let dir = std::env::var("AUTOMATIC_WINDOW_TILING_LOG_DIR")
+    let dir = std::env::var("AWT_LOG_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| repo_root().join(".log"));
     if fs::create_dir_all(&dir).is_err() {

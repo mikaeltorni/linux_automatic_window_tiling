@@ -123,7 +123,7 @@ pub fn format_strv(values: &[String]) -> String {
     format!("[{}]", parts.join(", "))
 }
 
-/// CLI entry: one positional value, existing array from `CURRENT`.
+/// CLI entry: one positional value, existing array from `AWT_CURRENT`.
 ///
 /// # Returns
 /// `0` after printing the serialized array. `2` when the argument count is
@@ -140,7 +140,7 @@ pub fn run_cli() -> i32 {
         eprintln!("Usage: awt-tools <value>");
         return 2;
     }
-    let current = env::var("CURRENT").unwrap_or_default();
+    let current = env::var("AWT_CURRENT").unwrap_or_default();
     logging::info("Ensuring extension UUID is present in enabled-extensions");
     println!("{}", format_strv(&append_strv(Some(&current), &value)));
     0

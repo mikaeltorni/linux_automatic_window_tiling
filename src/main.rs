@@ -3,7 +3,7 @@
 //! Usage (matches the former `lib/gsettings_strv.py` contract):
 //!
 //! ```text
-//! CURRENT="@as ['one']" awt-tools two
+//! AWT_CURRENT="@as ['one']" awt-tools two
 //! # -> ['one', 'two']
 //! ```
 

@@ -70,7 +70,7 @@ function readAccWindows(filename) {
   print(`readAccWindows parameters filename=${filename}`);
   let rows = [];
   try {
-    const directory = GLib.getenv('CODEX_AGENT_TRACKER_STATE_DIR') ||
+    const directory = GLib.getenv('ACC_TRACKER_STATE_DIR') ||
       GLib.build_filenamev([GLib.get_user_state_dir(), 'codex-agent-tracker']);
     const [ok, bytes] = GLib.file_get_contents(GLib.build_filenamev([directory, filename]));
     const data = ok ? JSON.parse(new TextDecoder().decode(bytes)) : null;
