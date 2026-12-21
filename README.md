@@ -284,6 +284,9 @@ is nothing to overwrite on the target system.
 `ISC_HOTKEY_INTERACTIVE` (unset) enables press-to-capture for the two tiling
 keys on a TTY; it belongs to the shared installer support package owned by
 `linux_installation_scripts_functions` and is intentionally unchanged.
+`DISABLE_USER_EXTENSIONS` (`on`/`off`, read in `lib/tiling_setup.sh`) is a
+stack-shared installer option also read by `linux_monitor_window_hotkeys`, so
+it is intentionally left unchanged as well.
 
 The installer can run directly as the desktop user or through `sudo`. When run
 through `sudo`, it builds using the `SUDO_USER` toolchain, installs into that
