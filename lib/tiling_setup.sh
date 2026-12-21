@@ -140,7 +140,7 @@ awt_install_core() {
   enabled="$(run_as_target gsettings get org.gnome.shell enabled-extensions)" || {
     printf 'awt_install_core return=1\n' >&2; return 1;
   }
-  enabled_with_extension="$(CURRENT="$enabled" awt_bin "$EXTENSION_ID")" || {
+  enabled_with_extension="$(AWT_CURRENT="$enabled" awt_bin "$EXTENSION_ID")" || {
     printf 'awt_install_core return=1\n' >&2; return 1;
   }
   installer_log "installing extension files to $TARGET_DIR"

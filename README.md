@@ -99,7 +99,7 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
   grid position. On X11 the tiler matches each window in `outline_window_index.json`
   to its `display_id` in `cli_window_ids.json` by `note_id`. It reads these files
   from `$XDG_STATE_HOME/codex-agent-tracker` (normally
-  `~/.local/state/codex-agent-tracker`) or `CODEX_AGENT_TRACKER_STATE_DIR`
+  `~/.local/state/codex-agent-tracker`) or `ACC_TRACKER_STATE_DIR`
   if set in GNOME Shell's environment.
 - Windows without a matching ACC entry use the last standalone number in their
   title. Unnumbered windows normally follow numbered ones. In a mixed Kitty
@@ -263,16 +263,27 @@ selects the container image used when no local Rust toolchain is available.
 
 ### Environment variables
 
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `AWT_BINDING` | `<Super>t` | Focused-app tiling accelerator (Ctrl variant added automatically). |
-| `AWT_ALL_BINDING` | `<Super><Shift>t` | All-app tiling accelerator. |
-| `AWT_APP_WIDTHS` | `kitty:1300` | Comma/space-separated `name:width` preferred widths. |
-| `AWT_PORTRAIT_MIN_HEIGHT` | `0` | Portrait-monitor wrap threshold in px (`0` = single column). |
-| `AWT_KITTY_TILE_GAP` | `6` | Pixel gap between and around tiled CLI console Kitty windows (`0`/`off` disables; `on` uses default `6`; honored at install and runtime). |
-| `AWT_BIN` | repo `dist/awt-tools` | Prebuilt helper binary override. |
-| `AWT_RUST_IMAGE` | `rust:1.99.1-bookworm` | Container image for the build fallback. |
-| `ISC_HOTKEY_INTERACTIVE` | unset | `1` enables press-to-capture for the two tiling keys on a TTY. |
+Environment variables owned by this repository (all prefixed `AWT_`). The
+installer reads them from its own process environment; it never writes them
+into the user's shell rc files, `/etc/environment`, or systemd units, so there
+is nothing to overwrite on the target system.
+
+| Variable | Default | Where read | Effect |
+| --- | --- | --- | --- |
+| `AWT_BINDING` | `<Super>t` | `install.sh` (`${AWT_BINDING:-}`) | Focused-app tiling accelerator (Ctrl variant added automatically). |
+| `AWT_ALL_BINDING` | `<Super><Shift>t` | `install.sh` (`${AWT_ALL_BINDING:-}`) | All-app tiling accelerator. |
+| `AWT_APP_WIDTHS` | `kitty:1300` | `lib/tiling_setup.sh` (`${AWT_APP_WIDTHS:-}`) | Comma/space-separated `name:width` preferred widths. |
+| `AWT_PORTRAIT_MIN_HEIGHT` | `0` | `lib/tiling_setup.sh` (`${AWT_PORTRAIT_MIN_HEIGHT:-}`) | Portrait-monitor wrap threshold in px (`0` = single column). |
+| `AWT_KITTY_TILE_GAP` | `6` | `lib/tiling_setup.sh` (`${AWT_KITTY_TILE_GAP:-}`) | Pixel gap between and around tiled CLI console Kitty windows (`0`/`off` disables; `on` uses default `6`; honored at install and runtime). |
+| `AWT_BIN` | repo `dist/awt-tools` | `lib/awt_bin.sh` (`${AWT_BIN:-}`, exported) | Prebuilt helper binary override. |
+| `AWT_RUST_IMAGE` | `rust:1.99.1-bookworm` | `scripts/build_awt_tools.sh` (`${AWT_RUST_IMAGE:-}`) | Container image for the build fallback. |
+| `AWT_LOG_DIR` | repo `.log/` | `src/logging.rs` (`env::var("AWT_LOG_DIR")`) | Directory for the `awt-tools` helper log (`gsettings_strv.log`); formerly `AUTOMATIC_WINDOW_TILING_LOG_DIR`. |
+| `AWT_CURRENT` | empty | `src/gsettings_strv.rs` (`env::var("AWT_CURRENT")`), set by `lib/tiling_setup.sh` | Existing `enabled-extensions` array passed to the `awt-tools` helper for append/remove. |
+| `ACC_TRACKER_STATE_DIR` | `~/.local/state/codex-agent-tracker` | `windows.js` (`GLib.getenv('ACC_TRACKER_STATE_DIR')`) | Agent Command Center tracker state directory; shared stack var owned by `linux_agent_command_center`, formerly `CODEX_AGENT_TRACKER_STATE_DIR`. |
+
+`ISC_HOTKEY_INTERACTIVE` (unset) enables press-to-capture for the two tiling
+keys on a TTY; it belongs to the shared installer support package owned by
+`linux_installation_scripts_functions` and is intentionally unchanged.
 
 The installer can run directly as the desktop user or through `sudo`. When run
 through `sudo`, it builds using the `SUDO_USER` toolchain, installs into that
@@ -339,10 +350,10 @@ Local Cargo builds honor `CARGO_TARGET_DIR` when locating the built executable.
 The installer helper has no external Cargo dependencies. Build it independently
 with `bash scripts/build_awt_tools.sh`; `--print` prints the resulting binary
 path, and `--help` prints build usage. Its public CLI appends one value to
-`CURRENT`, preserving existing entries and removing duplicates:
+`AWT_CURRENT`, preserving existing entries and removing duplicates:
 
 ```bash
-CURRENT="@as ['existing@local']" dist/awt-tools automatic-window-tiling@local
+AWT_CURRENT="@as ['existing@local']" dist/awt-tools automatic-window-tiling@local
 # ['existing@local', 'automatic-window-tiling@local']
 ```
 

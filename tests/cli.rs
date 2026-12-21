@@ -11,7 +11,7 @@ fn bin() -> Command {
 fn cli_formats_updated_array_from_current_environment() {
     let output = bin()
         .arg("two")
-        .env("CURRENT", "@as ['one']")
+        .env("AWT_CURRENT", "@as ['one']")
         .output()
         .expect("run awt-tools");
     assert!(
@@ -40,8 +40,8 @@ fn cli_writes_log_under_configured_dir() {
     let dir = tempfile_dir();
     let output = bin()
         .arg("automatic-window-tiling@local")
-        .env("CURRENT", "[]")
-        .env("AUTOMATIC_WINDOW_TILING_LOG_DIR", &dir)
+        .env("AWT_CURRENT", "[]")
+        .env("AWT_LOG_DIR", &dir)
         .output()
         .expect("run awt-tools");
     assert!(output.status.success());
