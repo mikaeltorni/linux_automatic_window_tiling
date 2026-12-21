@@ -21,13 +21,13 @@ with tempfile.TemporaryDirectory(prefix='public-owner-cli-') as directory:
 case "${0##*/}:$*" in
  gsettings:*get*|gsettings:*list-*|gnome-extensions:info*|gnome-extensions:list*|systemctl:*is-active*|systemctl:*status*) exit 1 ;;
 esac
-printf '%s %s\\n' "${0##*/}" "$*" >> "$EFFECTS"
+printf '%s %s\\n' "${0##*/}" "$*" >> "$AWT_EFFECTS"
 exit 97
 ''')
         command.chmod(0o755)
     env = dict(PATH=str(tools)+':/usr/local/bin:/usr/bin:/bin', HOME=str(home), USER=os.environ.get('USER','mk'),
                XDG_CONFIG_HOME=str(home/'config'), XDG_CACHE_HOME=str(home/'cache'),
-               XDG_STATE_HOME=str(home/'state'), XDG_SESSION_TYPE='unknown', EFFECTS=str(marker), TERM='xterm')
+               XDG_STATE_HOME=str(home/'state'), XDG_SESSION_TYPE='unknown', AWT_EFFECTS=str(marker), TERM='xterm')
     public = ['bash',str(ROOT/'install.sh')]
     result = subprocess.run([*public,'--list-components'],env=env,text=True,capture_output=True,timeout=30)
     assert result.returncode == 0, (result.stdout,result.stderr)
