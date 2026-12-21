@@ -67,8 +67,9 @@ and [Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor).
 - `Super+T` targets the focused application's tile group. Plain `kitty` and
   per-provider `kitty-agent-*` terminals tile as one group while keeping their
   separate taskbar icons.
-- Maximized matching windows remain eligible: Super+T restores them before
-  placing them in the grid, including when the focused window is maximized.
+- Press `Super+T` once from a fullscreen or maximized window to restore it
+  and tile it with the other matching windows. If a window still cannot move
+  or resize after leaving fullscreen, it returns to fullscreen.
   Windows outside the selected application, workspace, or monitor keep their state.
 - `Super+Shift+T` uses one balanced grid for windows from different applications.
 - One window fills the monitor work area.
