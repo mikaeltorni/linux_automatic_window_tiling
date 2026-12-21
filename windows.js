@@ -269,16 +269,33 @@ export function getFocusWindow() {
 }
 
 /**
+ * Read fullscreen state on both method and property based Mutter APIs.
+ * Parameters: win - candidate window.
+ * Returns: whether the window is currently fullscreen.
+ */
+function isWindowFullscreen(win) {
+  print(`isWindowFullscreen parameters win=${win}`);
+  const result = typeof win.is_fullscreen === 'function' ? win.is_fullscreen() : Boolean(win.fullscreen);
+  print(result);
+  return result;
+}
+
+/**
  * Determine whether a window can be moved and resized by the tiler.
  *
- * Parameters: win - candidate window.
- * Returns: whether it permits frame resizing and moving after restoring maximization.
+ * Parameters: win - candidate window; allowFullscreen - defer capability checks until fullscreen exits.
+ * Returns: whether the window can be placed or reversibly restored for a capability check.
  */
-function canTileWindow(win) {
-  print(`canTileWindow parameters win=${win}`);
+function canTileWindow(win, allowFullscreen = false) {
+  print(`canTileWindow parameters win=${win} allowFullscreen=${allowFullscreen}`);
   if (!win || typeof win.move_resize_frame !== 'function') {
     print(false);
     return false;
+  }
+  if (allowFullscreen && isWindowFullscreen(win)) {
+    const reversible = typeof win.unmake_fullscreen === 'function' && typeof win.make_fullscreen === 'function';
+    print(reversible);
+    return reversible;
   }
   if (typeof win.allows_resize === 'function' && !win.allows_resize()) {
     // Mutter's allows_resize() is false while fully maximized. The resizeable
@@ -395,8 +412,9 @@ export function isKittyWindow(win) {
 /**
  * Decide whether a window belongs in the tiling set.
  *
- * A candidate must be movable/resizable, live on the target monitor and
- * workspace, be visible in the taskbar, and be a normal top-level window. When
+ * A candidate must be movable and resizable or able to exit fullscreen
+ * for a capability check. It must be a normal taskbar window on the
+ * selected monitor and workspace. When
  * an application identity is supplied, the candidate must also share its tile
  * group (exact identity for most apps; the kitty terminal family for plain
  * kitty and `kitty-agent-*` provider icons). Omitting the identity selects all
@@ -409,7 +427,7 @@ export function isKittyWindow(win) {
  */
 export function isTileCandidate(win, workspace, monitorIndex, applicationId = null, includeMinimized = false) {
   print(`isTileCandidate parameters win=${win} workspace=${workspace} monitorIndex=${monitorIndex} applicationId=${applicationId} includeMinimized=${includeMinimized}`);
-  if (isHiddenAccWindow(win) || (!includeMinimized && win?.minimized) || !canTileWindow(win)) {
+  if (isHiddenAccWindow(win) || (!includeMinimized && win?.minimized) || !canTileWindow(win, true)) {
     print(false);
     return false;
   }
@@ -498,9 +516,41 @@ export function captureWindowState(win) {
   const result = {
     frame: typeof win.get_frame_rect === 'function' ? win.get_frame_rect() : null,
     maximized: getWindowMaximizeFlags(win),
-    fullscreen: typeof win.is_fullscreen === 'function' ? win.is_fullscreen() : Boolean(win.fullscreen),
+    fullscreen: isWindowFullscreen(win),
     minimized: Boolean(win.minimized),
   };
+  print(result);
+  return result;
+}
+
+/**
+ * Snapshot matching windows and resolve the capabilities masked by fullscreen.
+ * Parameters: candidates - ordered windows on the selected workspace and monitor;
+ *   background - keep the usual move and resize requirements for unattended requests.
+ * Returns: eligible windows paired by index with their pre-tiling states.
+ */
+export function captureTileStates(candidates, background) {
+  print(`captureTileStates parameters candidates=${candidates} background=${background}`);
+  const windows = [];
+  const states = [];
+  for (const win of candidates) {
+    const state = captureWindowState(win);
+    if (state.fullscreen) {
+      // Mutter masks even the resizeable property until fullscreen ends.
+      if (!background) {
+        win.unmake_fullscreen();
+      }
+      if (!canTileWindow(win)) {
+        if (!background) {
+          win.make_fullscreen();
+        }
+        continue;
+      }
+    }
+    windows.push(win);
+    states.push(state);
+  }
+  const result = { windows, states };
   print(result);
   return result;
 }

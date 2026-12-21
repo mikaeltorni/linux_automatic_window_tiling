@@ -2,7 +2,7 @@
 
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
-import { captureWindowState, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isKittyWindow, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
+import { captureTileStates, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isKittyWindow, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
@@ -122,13 +122,18 @@ export class WindowTiler {
     try {
       const { widthMatchers, portraitMinimumTileHeight, kittyTileGap } = readTilingPreferences(this._settings);
       const { workspace, monitorIndex, workArea } = resolveTileWorkArea(anchorWindow, anchor, background);
-      const windows = selectAndOrderTileWindows(workspace, monitorIndex, applicationId, includeMinimized, anchor, sortByWindowId);
-      if (!canTileWorkArea(windows.length, workArea)) {
-        console.log(LOG_PREFIX + ':', `nothing to tile (windows=${windows.length} workArea=${workArea.width}x${workArea.height})`);
+      const candidates = selectAndOrderTileWindows(workspace, monitorIndex, applicationId, includeMinimized, anchor, sortByWindowId);
+      if (!canTileWorkArea(candidates.length, workArea)) {
+        console.log(LOG_PREFIX + ':', `nothing to tile (windows=${candidates.length} workArea=${workArea.width}x${workArea.height})`);
         print(undefined);
         return;
       }
 
+      const { windows, states } = captureTileStates(candidates, background);
+      if (!windows.length) {
+        print(undefined);
+        return;
+      }
       const preferredWidth = applicationId
         ? getApplicationPreferredWidth(applicationId, widthMatchers)
         : null;
@@ -140,7 +145,6 @@ export class WindowTiler {
       const hasAccTerminals = windows.some(isAccTerminal);
       const allKittyWindows = windows.every(isKittyWindow);
       const gridGap = allKittyWindows ? kittyTileGap : 0;
-      const states = windows.map(win => captureWindowState(win));
       const frames = states.map(state => state.frame);
       let minimumSize = { width: 0, height: 0 };
       const attemptedGrids = new Set();
