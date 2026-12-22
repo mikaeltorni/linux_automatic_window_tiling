@@ -11,6 +11,22 @@ import pytest
 
 GJS_PRINT_SHIM = "const print = (...values) => console.log(...values);\n"
 CLUTTER_STUB = "const Clutter = { ModifierType: { CONTROL_MASK: 4, MOD1_MASK: 8 } };\n"
+# GNOME Shell fakes that ignore D-Bus and record only the keybinding handlers.
+GNOME_STUBS = r'''
+const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
+const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
+const Shell = { ActionMode: { NORMAL: 1 } };
+const handlers = new Map();
+const Main = { wm: {
+  addKeybinding: (key, settings, flags, mode, handler) => handlers.set(key, handler),
+  removeKeybinding: key => handlers.delete(key),
+} };
+const Gio = {
+  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
+  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
+  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
+};
+'''
 ROOT = Path(__file__).resolve().parents[1]
 IMPORT = re.compile(r"^import[\s\S]*?;\n", re.MULTILINE)
 LOCAL_IMPORT = re.compile(r"^import[\s\S]*?from\s*['\"](\./[^'\"]+)['\"]\s*;", re.MULTILINE)

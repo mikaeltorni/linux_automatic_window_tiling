@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from js_runtime import run_extension
+from js_runtime import GNOME_STUBS, run_extension
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,24 +71,10 @@ def _hotkey_runtime_stubs():
     Returns: the raw JavaScript preamble shared by every hotkey stub.
     """
     print("parameters=none")
-    preamble = r'''
-
-const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
-const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
-const Shell = { ActionMode: { NORMAL: 1 } };
-const handlers = new Map();
-const Main = { wm: {
-  addKeybinding: (key, settings, flags, modes, handler) => handlers.set(key, handler),
-  removeKeybinding: key => handlers.delete(key),
-} };
+    preamble = GNOME_STUBS + r'''
 const settings = { get_strv: () => ['kitty:1300'], get_int: () => PORTRAIT_MINIMUM };
 const Extension = class {};
 Extension.prototype.getSettings = () => settings;
-const Gio = {
-  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
-  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
-  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
-};
 const workArea = { x: 66, y: 32, width: AREA_WIDTH, height: AREA_HEIGHT };
 const infeasible = INFEASIBLE;
 const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () => windows };
@@ -318,21 +304,8 @@ def test_vm_checker_rejects_malformed_arguments_before_desktop_access(arguments)
     print(None)
 
 
-BASE_STUBS = r'''
-const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
-const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
-const Shell = { ActionMode: { NORMAL: 1 } };
-const handlers = new Map();
-const Main = { wm: {
-  addKeybinding: (key, settings, flags, modes, handler) => handlers.set(key, handler),
-  removeKeybinding: key => handlers.delete(key),
-} };
+BASE_STUBS = GNOME_STUBS + r'''
 const Extension = class {};
-const Gio = {
-  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
-  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
-  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
-};
 '''
 
 

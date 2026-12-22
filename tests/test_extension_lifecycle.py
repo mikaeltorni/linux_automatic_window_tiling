@@ -1,6 +1,6 @@
 """Characterize public D-Bus placement and resource teardown before refactoring."""
 
-from js_runtime import run_extension
+from js_runtime import GNOME_STUBS, run_extension
 
 
 def test_dbus_batch_preserves_focus_groups_once_and_releases_lifecycle_resources():
@@ -151,21 +151,8 @@ def test_reenabled_extension_reads_its_current_settings_without_shared_state():
     Returns: None.
     """
     print("parameters=none")
-    stubs = r'''
-const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
-const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
-const Shell = { ActionMode: { NORMAL: 1 } };
-const handlers = new Map();
-const Main = { wm: {
-  addKeybinding: (key, settings, flags, mode, handler) => handlers.set(key, handler),
-  removeKeybinding: key => handlers.delete(key),
-} };
+    stubs = GNOME_STUBS + r'''
 const Extension = class {};
-const Gio = {
-  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
-  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
-  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
-};
 const workArea = { x: 0, y: 0, width: 3000, height: 1000 };
 const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () => windows };
 const windows = [0, 1, 2].map(id => {

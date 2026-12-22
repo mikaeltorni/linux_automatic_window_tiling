@@ -1,6 +1,6 @@
 """Check which windows the eight GNOME tiling accelerators restore and move."""
 
-from js_runtime import run_extension
+from js_runtime import GNOME_STUBS, run_extension
 
 
 def test_ctrl_and_shift_independently_control_tiling_scope():
@@ -24,22 +24,9 @@ def _scope_stubs():
     Returns: the raw JavaScript stub source.
     """
     print("parameters=none")
-    stubs = r'''
-const console = { log: () => {}, warn: () => {}, error: message => { throw new Error(message); } };
-const Meta = { WindowType: { NORMAL: 1 }, KeyBindingFlags: { NONE: 0 } };
-const Shell = { ActionMode: { NORMAL: 1 } };
-const handlers = new Map();
-const Main = { wm: {
-  addKeybinding: (key, settings, flags, mode, handler) => handlers.set(key, handler),
-  removeKeybinding: key => handlers.delete(key),
-} };
+    stubs = GNOME_STUBS + r'''
 const Extension = class {
   getSettings() { return { get_strv: () => [], get_int: () => 0 }; }
-};
-const Gio = {
-  DBusExportedObject: { wrapJSObject: () => ({ export: () => {}, unexport: () => {} }) },
-  DBus: { session: {} }, BusNameOwnerFlags: { NONE: 0 },
-  bus_own_name_on_connection: () => 1, bus_unown_name: () => {},
 };
 const workArea = { x: 0, y: 30, width: 1200, height: 800 };
 const workspace = { get_work_area_for_monitor: () => workArea, list_windows: () => windows };
