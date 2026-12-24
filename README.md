@@ -24,7 +24,7 @@ cd linux_automatic_window_tiling
 bash install.sh --standalone
 ```
 
-If the shortcuts do nothing yet, log out and back in. Then open two or more windows of one app and press `Super+T`.
+The installer asks for both shortcuts; press Enter to keep `Super+T` and `Super+Shift+T`. If the shortcuts do nothing yet, log out and back in. Then open two or more windows of one app and press `Super+T`.
 
 ## Features of GNOME Shell window tiling
 
@@ -49,7 +49,7 @@ No account, key or other repository is needed. Fetching a toolchain or container
 
 ## Install the GNOME Shell window tiling extension
 
-The shortest path is the [quick start](#quick-start). `--standalone` installs everything with default settings. You can choose both shortcuts at the same time:
+The shortest path is the [quick start](#quick-start). `--standalone` installs everything with default settings and, in a terminal, asks which shortcuts to use. Name both shortcuts in the command to skip the questions:
 
 ```bash
 bash install.sh --standalone --binding '<Super>y' --all-binding '<Super><Shift>y'
@@ -62,6 +62,22 @@ bash install.sh
 ```
 
 Run without `sudo` for a normal install. If you do use `sudo`, the files still go into the desktop user's account.
+
+The menu, and `--select` with the names below, let you choose which settings the installer applies. The extension itself is always installed.
+
+| Component | What it sets |
+| --- | --- |
+| `keybinding` | The tiling shortcuts |
+| `per_app_widths` | Preferred window width per app |
+| `portrait_stacking` | How windows stack on portrait monitors |
+| `kitty_tile_gap` | The gap around tiled Kitty terminals |
+
+### What the installer changes
+
+- Builds a small helper program in the `dist/` folder of this checkout.
+- Copies the extension to `~/.local/share/gnome-shell/extensions/automatic-window-tiling@local/`.
+- Turns the extension on and allows GNOME user extensions. Your other enabled extensions stay on.
+- Removes `Super+Alt+T` from GNOME's own "open terminal" shortcut if it is set there, because tiling uses it. `Ctrl+Alt+T` is untouched. Uninstalling does not put `Super+Alt+T` back.
 
 The project can also be installed through [Mt_stack](https://github.com/mikaeltorni/mt_stack), which offers it alongside related Linux desktop tools.
 
@@ -80,10 +96,12 @@ gnome-extensions disable automatic-window-tiling@local
 gnome-extensions uninstall automatic-window-tiling@local
 ```
 
-Installing again applies the default settings unless you pass your own values. After an update, log out and back in so GNOME loads the new code.
+Installing again applies the default settings unless you pass your own values. Uninstalling leaves the cloned folder, which you can delete yourself. After an update, log out and back in so GNOME loads the new code.
 
 ## Window tiling shortcuts
 
+| Shortcut | What it tiles |
+| --- | --- |
 | `Super+T` | Non-minimized windows from the focused app, sorted by window ID |
 | `Super+Ctrl+T` | Windows from the focused app, including minimized windows, sorted by window ID |
 | `Super+Shift+T` | Non-minimized windows from all eligible apps, sorted by window ID |
@@ -93,7 +111,7 @@ Installing again applies the default settings unless you pass your own values. A
 | `Super+Shift+Alt+T` | Like `Super+Shift+T`, but legacy cycling order |
 | `Super+Ctrl+Shift+Alt+T` | Like `Super+Ctrl+Shift+T`, but legacy cycling order |
 
-Tiling stays on the active workspace and the focused window's monitor. The
+Tiling stays on the active workspace and the focused window's monitor.
 
 "Legacy order" starts with the focused window and moves every window one place each time you press the shortcut. The Shift shortcuts use the current monitor when no app window is focused.
 
@@ -103,6 +121,7 @@ Tiling stays on the active workspace and the focused window's monitor. The
 | --- | --- |
 | `bash install.sh` | Open the feature menu; without a terminal, install the defaults |
 | `bash install.sh --standalone` | Install everything without the menu |
+| `bash install.sh --binding KEYS --all-binding KEYS` | Install the defaults with your own shortcuts; also works with `--standalone` |
 | `bash install.sh --default` / `--all` | Install default or all components without questions |
 | `bash install.sh --select a,b` | Install only the named components |
 | `bash install.sh --reconfigure a,b` | Apply the named components' settings again |
@@ -141,11 +160,21 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.automatic-window
 
 The [configuration reference](docs/configuration.md) has examples for every key and the build and logging variables.
 
+Writing `disabled` as a shortcut turns that shortcut and its Ctrl and Alt versions off, for example `--all-binding disabled`.
+
 ## GNOME Shell window tiling FAQ
 
 ### Why does nothing happen when I press the shortcut?
 
 Run `gnome-extensions info automatic-window-tiling@local` to check that the extension is enabled. After a first install, log out and back in. If another program uses the same shortcut, choose a different one with `--binding`.
+
+### Why does the installer stop while building the helper?
+
+It needs a current Cargo with a C linker, or Docker or Podman. If you see an error about the lockfile version, your Cargo is too old: install a current one with [rustup](https://rustup.rs/). If it reports that `glib-compile-schemas` is missing, run `sudo apt install libglib2.0-bin`.
+
+### Why did my settings go back to the defaults?
+
+Every install or `--reconfigure` writes the settings again. Pass the same variables each time, or change the stored settings with `gsettings` after installing.
 
 ### What does `Super+T` tile?
 
@@ -184,6 +213,11 @@ Read [AGENTS.md](AGENTS.md) and the [development guide](docs/development.md) bef
 
 ## Related GNOME desktop projects
 
+All of these are optional; window tiling works without them.
+
+- [Linux Monitor & Window Hotkeys](https://github.com/mikaeltorni/linux_monitor_window_hotkeys) moves the focused window to another monitor, screen half or workspace.
+- [Active Monitor Placement](https://github.com/mikaeltorni/linux_active_monitor_placement) opens new windows on the monitor under the pointer.
+- [Linux Agent Command Center](https://github.com/mikaeltorni/linux_agent_command_center) tracks coding-agent terminals. With it, tiled terminals follow its numbering, and terminals you hide in it are not tiled.
 - [Linux Taskbar Window Count](https://github.com/mikaeltorni/linux_taskbar_window_count) shows how many windows each app has open.
 - [Linux Taskbar Monitor](https://github.com/mikaeltorni/linux_taskbar_monitor) shows CPU, memory, disk, network and GPU use in the panel.
 - [Ubuntu Hotkeys Setup](https://github.com/mikaeltorni/linux_hotkey_setup) manages workspace navigation and screenshot shortcuts.
