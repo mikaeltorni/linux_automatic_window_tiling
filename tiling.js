@@ -1,23 +1,32 @@
 /** Place selected windows while preserving focus, cycling and rollback behavior. */
 
+import GLib from 'gi://GLib';
 import { canTileWorkArea, calculateTileRect, chooseGrid, constrainGridToWindowSize, cycleTiledOrder, detectTiledOrder, minimumSizeAfterPlacement } from './layout.js';
 import { getApplicationPreferredWidth, readTilingPreferences } from './preferences.js';
 import { captureTileStates, getFocusWindow, getTileGroupKey, getWindowApplicationId, getWindowXid, isAccTerminal, isApplicationWorkspace, isKittyWindow, isTileAnchor, isTileCandidate, isValidWindowId, parseWindowIds, placeWindowInTile, raiseWindow, restoreWindowState, sortWindowsById } from './windows.js';
 
 export const LOG_PREFIX = 'automatic-window-tiling';
 
+const CLOSE_RETILE_POLL_INTERVAL_MS = 50;
+const CLOSE_RETILE_MAX_ATTEMPTS = 60;
+
 /**
  * Resolve the workspace, monitor and work area for one tiling request.
  * Parameters: anchorWindow - focused or background window; anchor - validated tile anchor or null;
- * background - preserve focus and use the anchor's own workspace.
+ * background - preserve focus and use the anchor's own workspace; explicitScope - captured
+ * workspace and monitor for a window that may already be closing, or null for anchor resolution.
  * Returns: { workspace, monitorIndex, workArea } for the request.
  */
-function resolveTileWorkArea(anchorWindow, anchor, background) {
-  console.log('resolveTileWorkArea parameters', { anchorWindow, anchor, background });
-  const workspace = background
-    ? anchorWindow.get_workspace()
-    : global.workspace_manager.get_active_workspace();
-  const monitorIndex = anchor?.get_monitor() ?? global.display.get_current_monitor();
+function resolveTileWorkArea(anchorWindow, anchor, background, explicitScope = null) {
+  console.log('resolveTileWorkArea parameters', { anchorWindow, anchor, background, explicitScope });
+  const workspace = explicitScope
+    ? explicitScope.workspace
+    : background
+      ? anchorWindow.get_workspace()
+      : global.workspace_manager.get_active_workspace();
+  const monitorIndex = explicitScope
+    ? explicitScope.monitorIndex
+    : anchor?.get_monitor() ?? global.display.get_current_monitor();
   const workArea = workspace.get_work_area_for_monitor(monitorIndex);
   const result = { workspace, monitorIndex, workArea };
   console.log(result);
@@ -96,6 +105,21 @@ export class WindowTiler {
   constructor(settings) {
     print(`WindowTiler constructor parameters this=${this} settings=${settings}`);
     this._settings = settings;
+    this._pendingCloseRetiles = new Set();
+    print(undefined);
+  }
+
+  /**
+   * Cancel every pending close-retile wait source owned by this tiler.
+   * Parameters: this - controller instance.
+   * Returns: undefined after releasing registered timers.
+   */
+  dispose() {
+    print(`dispose parameters this=${this}`);
+    for (const timerId of this._pendingCloseRetiles) {
+      GLib.source_remove(timerId);
+    }
+    this._pendingCloseRetiles.clear();
     print(undefined);
   }
 
@@ -108,12 +132,13 @@ export class WindowTiler {
    *   top-right, skipping the focus-first reorder and the repeat-press rotation;
    *   use the permanent ACC ID, then a title number, then stable sequence.
    *   Background requests default to the same order as plain Super+T.
+   *   explicitScope - captured { workspace, monitorIndex } when the anchor window is closing or gone.
    * Returns: undefined after placement, rejection or an ignored request.
    */
-  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = background) {
-    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId}`);
+  tileWindowsOnMonitor(mode, anchorWindow, applicationId = null, background = false, includeMinimized = background, sortByWindowId = background, explicitScope = null) {
+    print(`tileWindowsOnMonitor parameters this=${this} mode=${mode} anchorWindow=${anchorWindow} applicationId=${applicationId} background=${background} includeMinimized=${includeMinimized} sortByWindowId=${sortByWindowId} explicitScope=${explicitScope}`);
     const anchor = isTileAnchor(anchorWindow) ? anchorWindow : null;
-    if (!anchor && (background || applicationId !== null)) {
+    if (!explicitScope && !anchor && (background || applicationId !== null)) {
       console.log(LOG_PREFIX + ':', `no tileable focused window; ignoring ${mode} tiling request`);
       print(undefined);
       return;
@@ -121,7 +146,7 @@ export class WindowTiler {
 
     try {
       const { widthMatchers, portraitMinimumTileHeight, kittyTileGap } = readTilingPreferences(this._settings);
-      const { workspace, monitorIndex, workArea } = resolveTileWorkArea(anchorWindow, anchor, background);
+      const { workspace, monitorIndex, workArea } = resolveTileWorkArea(anchorWindow, anchor, background, explicitScope);
       const candidates = selectAndOrderTileWindows(workspace, monitorIndex, applicationId, includeMinimized, anchor, sortByWindowId);
       if (!canTileWorkArea(candidates.length, workArea)) {
         console.log(LOG_PREFIX + ':', `nothing to tile (windows=${candidates.length} workArea=${workArea.width}x${workArea.height})`);
@@ -241,6 +266,54 @@ export class WindowTiler {
       return;
     }
     this.tileWindowsOnMonitor('focused application', focusedWindow, applicationId, false, includeMinimized, sortByWindowId);
+    print(undefined);
+  }
+
+  /**
+   * Tile the closing window's application group after its X11 window disappears.
+   * Parameters: this - controller instance; windowId - X11 identifier string of the closing window.
+   * Returns: undefined after scheduling the wait or rejecting the request.
+   */
+  tileWindowGroupAfterClose(windowId) {
+    print(`tileWindowGroupAfterClose parameters this=${this} windowId=${windowId}`);
+    const [{ raw, id: xid }] = parseWindowIds([windowId]);
+    if (!isValidWindowId(xid)) {
+      console.warn(LOG_PREFIX + ':', `invalid window id for close retiling: ${raw}`);
+      print(undefined);
+      return;
+    }
+    const closingWindow = global.get_window_actors()
+      .map(actor => actor.get_meta_window())
+      .find(win => getWindowXid(win) === xid);
+    const applicationId = closingWindow ? getWindowApplicationId(closingWindow) : null;
+    const workspace = closingWindow?.get_workspace();
+    if (!isTileAnchor(closingWindow, applicationId) || !isApplicationWorkspace(workspace, applicationId)) {
+      console.warn(LOG_PREFIX + ':', `window unavailable for close retiling: ${raw}`);
+      print(undefined);
+      return;
+    }
+    const scope = { workspace, monitorIndex: closingWindow.get_monitor() };
+    let remaining = CLOSE_RETILE_MAX_ATTEMPTS;
+    const timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, CLOSE_RETILE_POLL_INTERVAL_MS, () => {
+      const windowStillOpen = global.get_window_actors()
+        .map(actor => actor.get_meta_window())
+        .some(win => getWindowXid(win) === xid);
+      if (windowStillOpen) {
+        remaining -= 1;
+        if (remaining > 0) {
+          return true;
+        }
+        GLib.source_remove(timerId);
+        this._pendingCloseRetiles.delete(timerId);
+        console.warn(LOG_PREFIX + ':', `closed window did not disappear; skipping close retiling: ${raw}`);
+        return false;
+      }
+      GLib.source_remove(timerId);
+      this._pendingCloseRetiles.delete(timerId);
+      this.tileWindowsOnMonitor('after close', null, applicationId, true, false, true, scope);
+      return false;
+    });
+    this._pendingCloseRetiles.add(timerId);
     print(undefined);
   }
 
