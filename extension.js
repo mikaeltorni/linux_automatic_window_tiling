@@ -21,6 +21,9 @@ const DBUS_INTERFACE_XML = `
     <method name="TileWindowGroups">
       <arg type="as" name="windowIds" direction="in"/>
     </method>
+    <method name="TileWindowGroupAfterClose">
+      <arg type="s" name="windowId" direction="in"/>
+    </method>
   </interface>
 </node>`;
 
@@ -72,6 +75,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
     this._dbusObject = Gio.DBusExportedObject.wrapJSObject(DBUS_INTERFACE_XML, {
       TileWindowGroup: windowId => this._tiler.tileWindowGroup(windowId),
       TileWindowGroups: windowIds => this._tiler.tileWindowGroups(windowIds),
+      TileWindowGroupAfterClose: windowId => this._tiler.tileWindowGroupAfterClose(windowId),
     });
     this._dbusObject.export(Gio.DBus.session, DBUS_OBJECT_PATH);
     this._dbusOwnerId = Gio.bus_own_name_on_connection(
@@ -98,6 +102,7 @@ export default class AutomaticWindowTilingExtension extends Extension {
     }
     Main.wm.removeKeybinding(TILE_KEY);
     Main.wm.removeKeybinding(ALL_TILE_KEY);
+    this._tiler?.dispose();
     this._tiler = null;
     this._settings = null;
     console.log(`${LOG_PREFIX}: disabled; tiling keybinding removed`);
