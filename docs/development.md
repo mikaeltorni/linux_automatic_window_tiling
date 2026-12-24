@@ -6,7 +6,7 @@ Runtime modules:
 
 - `extension.js` owns keybinding/D-Bus registration and lifecycle teardown.
 - `tiling.js` owns instance settings, focused/all/background placement, cycling,
-  and rollback when a grid cannot fit.
+  pending close-retile waits, and rollback when a grid cannot fit.
 - `preferences.js` parses settings and validates effective application widths.
 - `layout.js` owns pure grid selection and tile geometry calculations.
 - `windows.js` owns GNOME window selection, identity, state management, and final

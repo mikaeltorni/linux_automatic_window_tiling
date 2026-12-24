@@ -35,6 +35,7 @@ The installer asks for both shortcuts; press Enter to keep `Super+T` and `Super+
 - **Keep a predictable order.** Repeating `Super+T` keeps windows in the same places. Add Alt to rotate them instead.
 - **Undo impossible layouts.** If the windows cannot shrink enough to fit, their original layout is restored.
 - **Handle Kitty terminals.** They tile as one group, with an adjustable gap between them.
+- **Tidy up after a terminal closes.** Ask for background retiling so the remaining same-app windows fill the workspace and monitor.
 
 See [how window tiling behaves](docs/tiling-behavior.md) for grid, ordering, fullscreen and terminal details.
 
@@ -198,7 +199,7 @@ The default setting stacks windows top to bottom in one full-height column. A po
 
 ### Can a desktop launcher tile windows in the background?
 
-Yes. The `TileWindowGroup` and `TileWindowGroups` D-Bus methods accept X11 window IDs and place groups without changing focus or cycling the current layout.
+Yes. The `TileWindowGroup` and `TileWindowGroups` D-Bus methods accept X11 window IDs and place groups without changing focus or cycling the current layout. `TileWindowGroupAfterClose` waits for a closing window to disappear, then tiles the remaining windows of its application group on the same workspace and monitor.
 
 ## Documentation
 
