@@ -82,15 +82,31 @@ is nothing to overwrite on the target system.
 | `AWT_BIN` | repo `dist/awt-tools` | `lib/awt_bin.sh` (`${AWT_BIN:-}`, exported) | Prebuilt helper binary override. |
 | `AWT_RUST_IMAGE` | `rust:1.99.1-bookworm` | `scripts/build_awt_tools.sh` (`${AWT_RUST_IMAGE:-}`) | Container image for the build fallback. |
 | `AWT_LOG_DIR` | repo `.log/` | `src/logging.rs` (`env::var("AWT_LOG_DIR")`) | Directory for the `awt-tools` helper log (`gsettings_strv.log`); formerly `AUTOMATIC_WINDOW_TILING_LOG_DIR`. |
-| `AWT_CURRENT` | empty | `src/gsettings_strv.rs` (`env::var("AWT_CURRENT")`), set by `lib/tiling_setup.sh` | Existing `enabled-extensions` array passed to the `awt-tools` helper for append/remove. |
 | `ACC_TRACKER_STATE_DIR` | `~/.local/state/codex-agent-tracker` | `windows.js` (`GLib.getenv('ACC_TRACKER_STATE_DIR')`) | Agent Command Center tracker state directory; shared stack var owned by `linux_agent_command_center`, formerly `CODEX_AGENT_TRACKER_STATE_DIR`. |
 
-`ISC_HOTKEY_INTERACTIVE` (unset) enables press-to-capture for the two tiling
-keys on a TTY; it belongs to the shared installer support package owned by
-`linux_installation_scripts_functions` and is intentionally unchanged.
-`DISABLE_USER_EXTENSIONS` (`on`/`off`, read in `lib/tiling_setup.sh`) is a
-stack-shared installer option also read by `linux_monitor_window_hotkeys`, so
-it is intentionally left unchanged as well.
+An installer variable that is set but empty counts as unset. To clear the width
+list completely, set it to `"[]"` with `gsettings` instead.
+
+`AWT_KITTY_TILE_GAP` is also read by the running extension. If it is set in the
+environment GNOME Shell starts with, it wins over the stored `kitty-tile-gap`
+setting until you remove it and log in again.
+
+### Shared installer variables
+
+These are read only while the installer runs. None of them is required.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `DISABLE_USER_EXTENSIONS` | `on` | `on` makes sure GNOME allows user extensions; `off` leaves that setting alone. Any other value stops the install. |
+| `ISC_HOTKEY_INTERACTIVE` | `0` | `1` lets you press the shortcuts instead of typing them, when using the component installer in a terminal. |
+| `TARGET_USER` | current user | Desktop account to install for. With `sudo`, the account that ran `sudo` is used instead. |
+| `ISC_CONFIG_NAME` | `default.json` | Selection file in `installation_configs/`; same as `--config`. |
+| `ISC_LOG_DIR` | repo `.log/` | Folder for the component installer's log, `installer_components.log`. |
+| `ISC_LOG_LEVEL` | `debug` | Least important message to log: `verbose`, `debug`, `info`, `warn` or `error`. |
+| `XDG_STATE_HOME` | `~/.local/state` | Records of installed components go to `isc/receipts/` below this folder. |
+| `ISC_FUNCTIONS_DIR` | bundled copy | Another copy of the installer support files, for development. |
+| `CARGO_HOME`, `RUSTUP_HOME` | Cargo's own defaults | Where your Rust toolchain lives, if it is not in the usual place. |
+| `CARGO_TARGET_DIR` | repo `target/` | Folder for Cargo's build files. |
 
 The installer can run directly as the desktop user or through `sudo`. When run
 through `sudo`, it builds using the `SUDO_USER` toolchain, installs into that
