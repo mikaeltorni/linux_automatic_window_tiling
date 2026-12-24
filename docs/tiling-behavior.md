@@ -66,10 +66,10 @@ This page explains which windows are tiled, how the grid is chosen, and how othe
 
 ## Request window tiling over D-Bus
 
-Other programs can tile windows in the background through two D-Bus methods:
+Other programs can tile windows in the background through three D-Bus methods:
 
 
-The background D-Bus interface retains both public entrypoints:
+The background D-Bus interface provides these public entrypoints:
 
 ```bash
 gdbus call --session --dest org.gnome.shell.extensions.AutomaticWindowTiling \
@@ -78,13 +78,23 @@ gdbus call --session --dest org.gnome.shell.extensions.AutomaticWindowTiling \
 gdbus call --session --dest org.gnome.shell.extensions.AutomaticWindowTiling \
   --object-path /org/gnome/shell/extensions/automatic_window_tiling \
   --method org.gnome.shell.extensions.AutomaticWindowTiling.TileWindowGroups "['0x123456', '0x234567']"
+gdbus call --session --dest org.gnome.shell.extensions.AutomaticWindowTiling \
+  --object-path /org/gnome/shell/extensions/automatic_window_tiling \
+  --method org.gnome.shell.extensions.AutomaticWindowTiling.TileWindowGroupAfterClose '0x123456'
 ```
 
 Replace example IDs with actual X11 window IDs. Invalid or unavailable IDs are
-ignored. Both methods preserve focus and the active workspace. They use the
+ignored. All methods preserve focus and the active workspace. They use the
 same ascending ID order as plain `Super+T`, including when ACC places a new
 terminal. The supplied window selects the application group, workspace and
 monitor. Its ID determines its grid position.
+
+`TileWindowGroupAfterClose` is for the window that is about to close. It
+captures that window's application group, workspace and monitor while the
+window still exists, waits up to three seconds for the window to disappear,
+then tiles the remaining non-minimized windows in the same application group
+on that workspace and monitor without switching to it. If the window does not
+disappear, or if no matching windows remain, no placement happens.
 
 ACC alone does not bind `Super+T`. Once this extension is installed and active,
 ACC can request tiling on subsequent launches without reinstalling ACC.
