@@ -140,8 +140,8 @@ are the same IDs used by the terminal menu and programmatic actions.
 | `bash install.sh --detect` | Print `ID<TAB>installed` or `ID<TAB>absent`. |
 | `bash install.sh --export-selection` | Print selection JSON without applying it. |
 
-The shared interface also accepts `--config NAME` (an installation JSON name
-or path) and `--auth` (explicit permission for authenticated component actions).
+The shared interface also accepts `--config NAME` (a JSON file
+name in `installation_configs/`; folders in the name are ignored) and `--auth` (explicit permission for authenticated component actions).
 `--config=NAME`, `--select=ID,...`, `--reconfigure=ID,...`,
 `--uninstall=ID,...` and `--configure-component=ID` are equivalent forms.
 Advanced discovery is available through `--list-configurable-components`,
